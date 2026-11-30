@@ -5,7 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#2d2a28"/>
     </marker>
   </defs>
-  <text x="30" y="34" font-size="16" font-weight="600" fill="#2d2a28">Mirasol Hair Studio Booking System - Architecture</text>
+  <text x="30" y="34" font-size="16" font-weight="600" fill="#2d2a28">PeterPogi67 Booking System - Architecture</text>
 
   <rect x="30" y="120" width="200" height="170" fill="#f6f3ef" stroke="#2d2a28"/>
   <text x="45" y="145" font-size="14" font-weight="600" fill="#2d2a28">Client</text>

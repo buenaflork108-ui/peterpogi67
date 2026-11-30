@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('./db');
-const { STYLISTS, checkDate, isFree, slotsFor, hourOf, CLOSE, nowPH } = require('./schedule');
+const { checkDate, isFree, slotsFor, hourOf, CLOSE, nowPH } = require('./schedule');
 
 const router = express.Router();
 const CATEGORIES = ['K-Pop', 'Others'];
@@ -13,6 +13,8 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
 function badRequest(res, errors) {
   return res.status(400).json({ error: errors[0], errors });
 }
+
+const stylistNames = async () => (await db.getStylists()).map((s) => s.name);
 
 const wrap = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 
@@ -31,8 +33,8 @@ function publicBooking(b) {
 }
 
 router.get('/hairstyles', wrap(async (_req, res) => {
-  const data = await db.getHairstyles();
-  res.status(200).json({ count: data.length, categories: CATEGORIES, stylists: STYLISTS, data });
+  const [data, stylists] = await Promise.all([db.getHairstyles(), stylistNames()]);
+  res.status(200).json({ count: data.length, categories: CATEGORIES, stylists, data });
 }));
 
 router.get('/hairstyles/:id', wrap(async (req, res) => {
@@ -76,11 +78,62 @@ router.post('/hairstyles', requirePin, wrap(async (req, res) => {
   res.status(201).json({ data: saved });
 }));
 
+// ---------- Barbers ----------
+
+router.get('/stylists', wrap(async (_req, res) => {
+  const data = await db.getStylists();
+  res.status(200).json({ count: data.length, data: data.map(({ id, name }) => ({ id, name })) });
+}));
+
+router.post('/stylists', requirePin, wrap(async (req, res) => {
+  const name = text((req.body || {}).name).replace(/\s+/g, ' ');
+  if (!name) return badRequest(res, ['Barber name is required']);
+  if (name.length < 2 || name.length > 40) return badRequest(res, ['Barber name must be 2 to 40 characters']);
+  if (!/^[\p{L}\p{M}0-9 .'-]+$/u.test(name)) return badRequest(res, ["Barber name can only use letters, numbers, spaces, . ' and -"]);
+  const existing = await stylistNames();
+  if (existing.some((n) => n.toLowerCase() === name.toLowerCase())) {
+    return res.status(409).json({ error: `${name} is already a barber` });
+  }
+  const saved = await db.addStylist(name);
+  res.status(201).json({ data: { id: saved.id, name: saved.name } });
+}));
+
+router.delete('/stylists/:id', requirePin, wrap(async (req, res) => {
+  const all = await db.getStylists();
+  if (all.length <= 1 && all[0] && all[0].id === req.params.id) {
+    return badRequest(res, ["Can't remove the last barber"]);
+  }
+  const removed = await db.removeStylist(req.params.id);
+  if (!removed) return res.status(404).json({ error: 'Barber not found' });
+  res.status(200).json({ data: { id: removed.id, name: removed.name } });
+}));
+
+// How many open start times each barber has on a date, most available first.
+router.get('/availability', wrap(async (req, res) => {
+  const { date, hairstyleId } = req.query;
+  const dateError = checkDate(date);
+  if (dateError) return badRequest(res, [dateError]);
+
+  let duration = 1;
+  if (hairstyleId) {
+    const style = await db.getHairstyle(String(hairstyleId));
+    if (!style) return res.status(404).json({ error: 'Hairstyle not found' });
+    duration = style.duration;
+  }
+  const [stylists, bookings] = await Promise.all([db.getStylists(), db.getBookings({ date })]);
+  const data = stylists.map((s) => {
+    const slots = slotsFor(date, duration, bookings.filter((b) => b.stylist === s.name));
+    const open = slots.filter((x) => x.available);
+    return { id: s.id, name: s.name, open: open.length, total: slots.length, next: open[0] ? open[0].label : null };
+  }).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name));
+  res.status(200).json({ date, duration, data });
+}));
+
 router.get('/slots', wrap(async (req, res) => {
   const { date, stylist, hairstyleId } = req.query;
   const dateError = checkDate(date);
   if (dateError) return badRequest(res, [dateError]);
-  if (!STYLISTS.includes(stylist)) return badRequest(res, ['Pick a stylist']);
+  if (!(await stylistNames()).includes(stylist)) return badRequest(res, ['Pick a barber']);
 
   let duration = 1;
   if (hairstyleId) {
@@ -100,7 +153,7 @@ router.post('/bookings', wrap(async (req, res) => {
   const photo = text(body.photo);
 
   if (isBlank(body.hairstyleId)) errors.push('Choose a hairstyle');
-  if (!STYLISTS.includes(body.stylist)) errors.push('Pick a stylist');
+  if (!(await stylistNames()).includes(body.stylist)) errors.push('Pick a barber');
   const dateError = checkDate(body.date);
   if (dateError) errors.push(dateError);
   if (!/^\d{2}:00$/.test(text(body.time))) errors.push('Pick a time');

@@ -1,10 +1,10 @@
-# Mirasol Hair Studio - Salon Booking
+# PeterPogi67 - Salon Booking
 
 IT 412 Platform Technologies final project. It runs on Render and stores data in Firebase Firestore.
 
 Customers can:
 - browse hairstyles with photos, prices and how long each one takes
-- pick a date, stylist and open time slot
+- pick a date, then a barber (the freest barbers are shown first, fully booked ones are marked), then an open time slot
 - attach their own reference photo
 - get a booking reference number
 
@@ -13,9 +13,10 @@ Staff, on `admin.html` behind a PIN, can:
 - view customer photos and notes
 - mark bookings done, cancelled or no-show
 - add new hairstyles
+- add or remove barbers
 
 - Live URL: _add your onrender.com link here_
-- GitHub: https://github.com/buenaflork108-ui/mirasol-salon-booking
+- GitHub: https://github.com/buenaflork108-ui/peterpogi67
 
 ## Rubric checklist
 
@@ -59,6 +60,10 @@ scripts/          API test script
 | GET | `/api/hairstyles` | | 200 with hairstyles, categories and stylists |
 | GET | `/api/hairstyles/:id` | | 200, or 404 |
 | POST | `/api/hairstyles` | yes | 201, 400 invalid input, 401 wrong PIN, 409 name exists |
+| GET | `/api/stylists` | | 200 with the active barbers |
+| POST | `/api/stylists` | yes | 201, 400 invalid name, 401 wrong PIN, 409 name exists |
+| DELETE | `/api/stylists/:id` | yes | 200, 400 last barber, 404 |
+| GET | `/api/availability?date=&hairstyleId=` | | 200 with each barber's open times for the day, most available first |
 | GET | `/api/slots?date=&stylist=&hairstyleId=` | | 200 with each time and whether it's open, 400 invalid date |
 | POST | `/api/bookings` | | 201, 400 invalid input, 404 hairstyle not found, 409 slot taken |
 | GET | `/api/bookings?date=YYYY-MM-DD` | yes | 200 with bookings and a day summary |
@@ -93,7 +98,7 @@ Example 400 response:
 
 ## Setting up Firebase
 
-1. Go to console.firebase.google.com, click **Create a project**, and give it a name, for example `mirasol-salon`. Google Analytics is not needed.
+1. Go to console.firebase.google.com, click **Create a project**, and give it a name, for example `peterpogi67`. Google Analytics is not needed.
 2. In the left menu, open **Build > Firestore Database > Create database**.
    - Pick a location (`asia-southeast1` is Singapore, the closest).
    - Choose **Start in production mode**. The app talks to Firestore only through the server, so browsers don't need direct access.

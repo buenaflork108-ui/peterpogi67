@@ -1,6 +1,6 @@
 # Part 1: Cloud and PaaS Reflection
 
-**System:** Mirasol Hair Studio Booking System
+**System:** PeterPogi67 Booking System
 **Stack:** Node.js + Express on Render (PaaS), Firebase Firestore (managed database), GitHub
 
 ## Why we used PaaS (Render) instead of IaaS (a virtual machine)

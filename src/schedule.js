@@ -2,7 +2,8 @@
 const OPEN = 9;
 const CLOSE = 18;
 const MAX_DAYS_AHEAD = 60;
-const STYLISTS = ['Jen Mercado', 'Marco Dizon', 'Bea Santiago'];
+// Starting barbers for a new database. After that, staff add and remove barbers on the staff page.
+const DEFAULT_STYLISTS = ['Jen Mercado', 'Marco Dizon', 'Bea Santiago'];
 
 const pad = (n) => String(n).padStart(2, '0');
 const hourOf = (time) => Number(time.slice(0, 2));
@@ -59,4 +60,4 @@ function slotsFor(date, duration, bookings) {
   return slots;
 }
 
-module.exports = { OPEN, CLOSE, STYLISTS, nowPH, addDays, isSunday, label, checkDate, isFree, slotsFor, hourOf };
+module.exports = { OPEN, CLOSE, DEFAULT_STYLISTS, nowPH, addDays, isSunday, label, checkDate, isFree, slotsFor, hourOf };

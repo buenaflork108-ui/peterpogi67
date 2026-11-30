@@ -1,7 +1,7 @@
 # Optional Render Blueprint. You can also set these up by hand in the dashboard.
 services:
   - type: web
-    name: mirasol-salon-booking
+    name: peterpogi67
     runtime: node
     plan: free
     buildCommand: npm install

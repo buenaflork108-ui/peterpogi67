@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Mirasol Salon Booking API",
+    "name": "PeterPogi67 Booking API",
     "description": "Set baseUrl to your Render URL and pin to your ADMIN_PIN before running. Run in order: request 2 saves a hairstyle id, request 3 saves an open slot, request 4 saves the booking id.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },

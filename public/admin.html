@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mirasol Hair Studio - Staff</title>
+  <title>PeterPogi67 - Staff</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="hero">
-    <h1 class="brand"><span class="brand-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg></span><span class="brand-text">Mirasol Hair Studio</span></h1>
+    <h1 class="brand"><span class="brand-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg></span><span class="brand-text">PeterPogi67</span></h1>
     <p class="tagline">Staff dashboard</p>
     <div>
       <nav class="switch" data-on="staff" data-home="staff" aria-label="Pages">
@@ -44,15 +44,26 @@
       <div class="scroll">
         <table>
           <thead>
-            <tr><th>Time</th><th>Ref</th><th>Customer</th><th>Mobile</th><th>Hairstyle</th><th>Stylist</th><th class="num">Price</th><th>Photo / Notes</th><th>Status</th></tr>
+            <tr><th>Time</th><th>Ref</th><th>Customer</th><th>Mobile</th><th>Hairstyle</th><th>Barber</th><th class="num">Price</th><th>Photo / Notes</th><th>Status</th></tr>
           </thead>
           <tbody id="bookingRows"></tbody>
         </table>
       </div>
     </section>
 
+    <section class="box reveal" style="--i:1">
+      <h2>Barbers</h2>
+      <p class="step-sub">Customers see every barber here and how free each one is.</p>
+      <ul class="barber-list" id="barberList"></ul>
+      <form class="barber-add" id="barberForm" novalidate>
+        <input name="name" maxlength="40" placeholder="New barber's name" aria-label="New barber's name">
+        <button type="submit">Add Barber</button>
+      </form>
+      <p class="msg" id="barberMsg"></p>
+    </section>
+
     <div class="staff-bottom">
-      <section class="box reveal" style="--i:1">
+      <section class="box reveal" style="--i:2">
         <h2>Hairstyles</h2>
         <div class="scroll">
           <table>
@@ -62,7 +73,7 @@
         </div>
       </section>
 
-      <section class="box reveal" style="--i:2">
+      <section class="box reveal" style="--i:3">
         <h2>Add Hairstyle</h2>
         <form id="styleForm" novalidate>
           <label>Name <input name="name" maxlength="50"></label>

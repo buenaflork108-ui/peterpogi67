@@ -21,10 +21,9 @@ function timeRange(time, duration) {
   return `${fmt(h)} - ${fmt(h + duration)}`;
 }
 
-async function api(path, data) {
-  const options = { headers: { 'x-admin-pin': pin } };
+async function api(path, data, method) {
+  const options = { method: method || (data ? 'POST' : 'GET'), headers: { 'x-admin-pin': pin } };
   if (data) {
-    options.method = 'POST';
     options.headers['Content-Type'] = 'application/json';
     options.body = JSON.stringify(data);
   }
@@ -88,6 +87,19 @@ async function getHairstyles() {
     </tr>`).join('');
 }
 
+const initials = (name) => name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+const xIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+
+async function getBarbers() {
+  const res = await api('/api/stylists');
+  $('barberList').innerHTML = res.data.map((b, i) => `
+    <li style="--i:${i}">
+      <span class="avatar">${esc(initials(b.name))}</span>
+      <span>${esc(b.name)}</span>
+      <button type="button" class="plain remove" data-remove="${esc(b.id)}" data-name="${esc(b.name)}" aria-label="Remove ${esc(b.name)}">${xIcon}</button>
+    </li>`).join('');
+}
+
 async function getStatus() {
   const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
   $('dbStatus').textContent = h
@@ -98,7 +110,7 @@ async function getStatus() {
 async function openStaff() {
   $('pinForm').hidden = true;
   $('staff').hidden = false;
-  await Promise.all([getBookings(), getHairstyles()]);
+  await Promise.all([getBookings(), getHairstyles(), getBarbers()]);
 }
 
 $('pinForm').addEventListener('submit', async (e) => {
@@ -139,6 +151,38 @@ $('bookingRows').addEventListener('click', async (e) => {
     $('photoDialog').showModal();
   } catch (err) {
     alert(err.message);
+  }
+});
+
+$('barberForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target;
+  const msg = $('barberMsg');
+  try {
+    const res = await api('/api/stylists', { name: form.name.value });
+    msg.className = 'msg ok';
+    msg.textContent = `Added ${res.data.name}`;
+    form.reset();
+    await getBarbers();
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err.message;
+  }
+});
+
+$('barberList').addEventListener('click', async (e) => {
+  const btn = e.target.closest('button[data-remove]');
+  if (!btn) return;
+  if (!confirm(`Remove ${btn.dataset.name}? Their existing bookings stay, but customers can no longer pick them.`)) return;
+  const msg = $('barberMsg');
+  try {
+    await api('/api/stylists/' + btn.dataset.remove, null, 'DELETE');
+    msg.className = 'msg ok';
+    msg.textContent = `Removed ${btn.dataset.name}`;
+    await getBarbers();
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err.message;
   }
 });
 

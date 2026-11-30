@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mirasol Hair Studio - Book</title>
+  <title>PeterPogi67 - Book</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="hero">
-    <h1 class="brand"><span class="brand-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg></span><span class="brand-text">Mirasol Hair Studio</span></h1>
+    <h1 class="brand"><span class="brand-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg></span><span class="brand-text">PeterPogi67</span></h1>
     <p class="tagline">Book your next look</p>
     <span class="hours"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg> Mon–Sat · 9:00 AM – 6:00 PM</span>
     <div>
@@ -35,12 +35,12 @@
 
       <section class="box reveal" style="--i:1">
         <div class="step-num">2</div>
-        <h2>Date, stylist and time</h2>
-        <p class="step-sub">Pick when you'd like to come in</p>
-        <div class="pair">
+        <h2>Date, barber and time</h2>
+        <p class="step-sub">Pick a day, then a barber. The barbers with the most free time are shown first.</p>
+        <div class="date-row">
           <label>Date <input type="date" id="date"></label>
-          <label>Stylist <select id="stylist"></select></label>
         </div>
+        <div class="barbers" id="barbers"></div>
         <p class="small muted" id="slotNote">Choose a hairstyle first to see open times.</p>
         <div class="slots" id="slots"></div>
       </section>
@@ -54,7 +54,7 @@
             <label>Full name <input name="customer" maxlength="60" autocomplete="name"></label>
             <label>Mobile number <input name="mobile" maxlength="16" placeholder="09171234567" autocomplete="tel"></label>
           </div>
-          <label>Notes for the stylist (optional)
+          <label>Notes for the barber (optional)
             <textarea name="notes" rows="2" maxlength="300" placeholder="e.g. keep the length, hair is colored"></textarea>
           </label>
           <div class="upload">
@@ -75,7 +75,7 @@
       <h2>Your booking</h2>
       <dl>
         <dt>Hairstyle</dt><dd id="sumStyle">-</dd>
-        <dt>Stylist</dt><dd id="sumStylist">-</dd>
+        <dt>Barber</dt><dd id="sumStylist">-</dd>
         <dt>Date</dt><dd id="sumDate">-</dd>
         <dt>Time</dt><dd id="sumTime">-</dd>
         <dt>Price</dt><dd id="sumPrice">-</dd>
@@ -86,7 +86,7 @@
     </aside>
   </main>
 
-  <footer>K-pop looks are hairstyle inspiration only. Mirasol Hair Studio is not affiliated with the artists shown. Photos credited under each style.</footer>
+  <footer>K-pop looks are hairstyle inspiration only. PeterPogi67 is not affiliated with the artists shown. Photos credited under each style.</footer>
 
   <script src="ui.js"></script>
   <script src="book.js"></script>

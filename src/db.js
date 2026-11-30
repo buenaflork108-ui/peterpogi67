@@ -4,12 +4,13 @@ const crypto = require('crypto');
 const { initializeApp, cert } = require('firebase-admin/app');
 const { getFirestore } = require('firebase-admin/firestore');
 const seed = require('./seed');
+const { DEFAULT_STYLISTS } = require('./schedule');
 
 // Firestore is used when a service account key is available (env var or serviceAccountKey.json).
 // Without one, data is kept in memory so the app can still be run locally.
 let firestore = null;
 let projectId = null;
-const mem = { hairstyles: [], bookings: [] };
+const mem = { hairstyles: [], bookings: [], stylists: [] };
 
 function loadKey() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -33,6 +34,15 @@ async function connect() {
     console.log('Connected to Firestore, project:', projectId);
   } else {
     console.warn('No Firebase key found, using in-memory data (resets on restart)');
+  }
+
+  // First run: add the starting barbers. Removed barbers stay in the database (inactive), so this only runs once.
+  const anyStylist = firestore
+    ? !(await firestore.collection('stylists').limit(1).get()).empty
+    : mem.stylists.length > 0;
+  if (!anyStylist) {
+    for (const name of DEFAULT_STYLISTS) await addStylist(name);
+    console.log('Added starting barbers');
   }
 
   if ((await getHairstyles()).length === 0) {
@@ -153,7 +163,48 @@ async function setStatus(id, value) {
   return booking;
 }
 
+// ---------- Barbers (stored in the "stylists" collection) ----------
+
+async function getStylists() {
+  let list;
+  if (firestore) {
+    const snap = await firestore.collection('stylists').where('active', '==', true).get();
+    list = snap.docs.map(withId);
+  } else {
+    list = mem.stylists.filter((s) => s.active);
+  }
+  return list.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+async function addStylist(name) {
+  const item = { name, active: true, createdAt: new Date().toISOString() };
+  if (firestore) {
+    const ref = await firestore.collection('stylists').add(item);
+    return { id: ref.id, ...item };
+  }
+  const saved = { id: crypto.randomBytes(10).toString('hex'), ...item };
+  mem.stylists.push(saved);
+  return saved;
+}
+
+// Marks a barber inactive instead of deleting, so their past bookings still make sense.
+async function removeStylist(id) {
+  if (!validId(id)) return null;
+  if (firestore) {
+    const ref = firestore.collection('stylists').doc(id);
+    const doc = await ref.get();
+    if (!doc.exists || !doc.data().active) return null;
+    await ref.update({ active: false, removedAt: new Date().toISOString() });
+    return { id, ...doc.data(), active: false };
+  }
+  const s = mem.stylists.find((x) => x.id === id && x.active);
+  if (!s) return null;
+  s.active = false;
+  return s;
+}
+
 module.exports = {
+  getStylists, addStylist, removeStylist,
   connect, status, getHairstyles, getHairstyle, findHairstyleByName, addHairstyle,
   getBookings, getBooking, createBooking, setStatus,
 };

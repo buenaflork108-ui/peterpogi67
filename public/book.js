@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id);
-const state = { styles: [], category: '', styleId: '', time: '', photo: '' };
+const state = { styles: [], category: '', styleId: '', stylist: '', time: '', photo: '' };
 
 const peso = (n) => '₱' + Number(n).toLocaleString('en-PH');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -35,7 +35,6 @@ async function getHairstyles() {
   $('tabs').innerHTML = ['', ...res.categories]
     .map((c) => `<button type="button" data-cat="${c}" class="${c === state.category ? 'on' : ''}">${c || 'All'}</button>`)
     .join('');
-  $('stylist').innerHTML = res.stylists.map((s) => `<option>${esc(s)}</option>`).join('');
   renderStyles();
 }
 
@@ -59,7 +58,54 @@ function renderStyles() {
     : '<p class="muted">No hairstyles in this category</p>';
 }
 
+const initials = (name) => name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+
+// Each new request gets a number; an answer that arrives after a newer request was sent is ignored.
+const latest = { barbers: 0, slots: 0 };
+
+// Loads every barber's free time for the chosen day, most available first.
+async function getBarbers() {
+  const ticket = ++latest.barbers;
+  const date = $('date').value;
+  if (!date) {
+    $('barbers').innerHTML = '';
+    state.stylist = '';
+    return getSlots();
+  }
+  const params = new URLSearchParams({ date });
+  if (state.styleId) params.set('hairstyleId', state.styleId);
+  try {
+    const res = await api('/api/availability?' + params);
+    if (ticket !== latest.barbers) return;
+    const keep = res.data.find((b) => b.name === state.stylist && b.open > 0);
+    if (!keep) state.stylist = '';
+    const freest = res.data[0] && res.data[0].open > 0 ? res.data[0].name : '';
+    $('barbers').innerHTML = res.data.length
+      ? res.data.map((b, i) => {
+        const full = b.open === 0;
+        const pct = Math.round((b.open / b.total) * 100);
+        const level = pct >= 60 ? 'high' : pct >= 25 ? 'mid' : 'low';
+        return `
+        <button type="button" class="barber ${b.name === state.stylist ? 'on' : ''} ${full ? 'full' : ''}" data-name="${esc(b.name)}" style="--i:${i}" ${full ? 'disabled' : ''}>
+          ${b.name === freest ? '<span class="badge">Most available</span>' : ''}
+          <span class="avatar">${esc(initials(b.name))}</span>
+          <span class="barber-name">${esc(b.name)}</span>
+          <span class="barber-open">${full ? 'Fully booked' : `${b.open} open time${b.open === 1 ? '' : 's'}`}</span>
+          <span class="meter ${level}"><span style="width:${pct}%"></span></span>
+          <span class="barber-next">${full ? 'Try another barber or day' : `Earliest: ${b.next}`}</span>
+        </button>`;
+      }).join('')
+      : '<p class="muted">No barbers available yet.</p>';
+  } catch (err) {
+    if (ticket !== latest.barbers) return;
+    $('barbers').innerHTML = `<p class="msg err">${esc(err.message)}</p>`;
+    state.stylist = '';
+  }
+  getSlots();
+}
+
 async function getSlots() {
+  const ticket = ++latest.slots;
   state.time = '';
   const style = selectedStyle();
   const date = $('date').value;
@@ -73,18 +119,26 @@ async function getSlots() {
     $('slots').innerHTML = '';
     return updateSummary();
   }
+  if (!state.stylist) {
+    const anyFree = $('barbers').querySelector('.barber:not(:disabled)');
+    $('slotNote').textContent = anyFree ? 'Choose a barber to see their open times.' : 'Every barber is fully booked on this day. Please pick another date.';
+    $('slots').innerHTML = '';
+    return updateSummary();
+  }
 
-  const params = new URLSearchParams({ date, stylist: $('stylist').value, hairstyleId: style.id });
+  const params = new URLSearchParams({ date, stylist: state.stylist, hairstyleId: style.id });
   try {
     const res = await api('/api/slots?' + params);
+    if (ticket !== latest.slots) return;
     const open = res.slots.filter((s) => s.available).length;
     $('slotNote').textContent = open
       ? `${style.name} takes ${hours(style.duration)}. Crossed-out times are taken.`
-      : 'No open times for this stylist on this day. Try another date or stylist.';
+      : `${state.stylist} has no open times for this hairstyle. Try another barber or date.`;
     $('slots').innerHTML = res.slots
       .map((s, i) => `<button type="button" data-time="${s.time}" style="--i:${i}" ${s.available ? '' : 'disabled'}>${s.label}</button>`)
       .join('');
   } catch (err) {
+    if (ticket !== latest.slots) return;
     $('slotNote').textContent = err.message;
     $('slots').innerHTML = '';
   }
@@ -105,7 +159,7 @@ function updateSummary() {
   const style = selectedStyle();
   const date = $('date').value;
   setSum('sumStyle', style ? style.name : '-');
-  setSum('sumStylist', $('stylist').value || '-');
+  setSum('sumStylist', state.stylist || '-');
   setSum('sumDate', date ? formatDate(date) : '-');
   setSum('sumTime', state.time
     ? $('slots').querySelector(`[data-time="${state.time}"]`).textContent
@@ -144,7 +198,7 @@ $('styles').addEventListener('click', (e) => {
   if (!btn) return;
   state.styleId = btn.dataset.id;
   $('styles').querySelectorAll('.style').forEach((b) => b.classList.toggle('on', b === btn));
-  getSlots();
+  getBarbers();
 });
 
 $('slots').addEventListener('click', (e) => {
@@ -155,8 +209,15 @@ $('slots').addEventListener('click', (e) => {
   updateSummary();
 });
 
-$('date').addEventListener('change', getSlots);
-$('stylist').addEventListener('change', getSlots);
+$('barbers').addEventListener('click', (e) => {
+  const btn = e.target.closest('.barber');
+  if (!btn || btn.disabled) return;
+  state.stylist = btn.dataset.name;
+  $('barbers').querySelectorAll('.barber').forEach((b) => b.classList.toggle('on', b === btn));
+  getSlots();
+});
+
+$('date').addEventListener('change', getBarbers);
 
 $('photoInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -187,6 +248,7 @@ $('bookBtn').addEventListener('click', async () => {
   const msg = $('msg');
   const form = $('details');
   if (!state.styleId) return showError('Choose a hairstyle');
+  if (!state.stylist) return showError('Choose a barber');
   if (!state.time) return showError('Pick a time');
 
   const btn = $('bookBtn');
@@ -196,7 +258,7 @@ $('bookBtn').addEventListener('click', async () => {
   try {
     const res = await api('/api/bookings', {
       hairstyleId: state.styleId,
-      stylist: $('stylist').value,
+      stylist: state.stylist,
       date: $('date').value,
       time: state.time,
       customer: form.customer.value,
@@ -207,7 +269,7 @@ $('bookBtn').addEventListener('click', async () => {
     showConfirmation(res.data);
   } catch (err) {
     showError(err.message);
-    if (err.message.includes('already booked')) getSlots();
+    if (err.message.includes('already booked')) getBarbers();
   } finally {
     btn.disabled = false;
   }
@@ -227,7 +289,7 @@ function showConfirmation(b) {
     <dl>
       <dt>Name</dt><dd>${esc(b.customer)}</dd>
       <dt>Hairstyle</dt><dd>${esc(b.hairstyle)}</dd>
-      <dt>Stylist</dt><dd>${esc(b.stylist)}</dd>
+      <dt>Barber</dt><dd>${esc(b.stylist)}</dd>
       <dt>Date</dt><dd>${formatDate(b.date)}</dd>
       <dt>Time</dt><dd>${$('sumTime').textContent}</dd>
       <dt>Price</dt><dd>${peso(b.price)}</dd>
@@ -239,6 +301,6 @@ function showConfirmation(b) {
 
 $('date').min = todayPH();
 $('date').value = todayPH();
-getHairstyles().then(updateSummary).catch((err) => {
+getHairstyles().then(getBarbers).catch((err) => {
   $('styles').innerHTML = `<p class="msg err">Could not load hairstyles: ${esc(err.message)}</p>`;
 });
