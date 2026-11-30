@@ -42,6 +42,7 @@ async function api(path, data, method) {
 }
 
 function showPinForm(error = '') {
+  if (typeof closePanel === 'function' && openPanelId) closePanel();
   $('staff').hidden = true;
   $('pinForm').hidden = false;
   $('pinMsg').textContent = error;
@@ -333,20 +334,71 @@ $('bookingRows').addEventListener('change', changeStatus);
 $('historyRows').addEventListener('change', changeStatus);
 
 // History, Barbers and Barber Notifications stay hidden until their button is pressed.
+// Each button opens its section as a panel that slides in from the right. One at a time.
+let openPanelId = '';
+const panelButtons = () => $('staff').querySelectorAll('button[data-panel]');
+
+function closePanel() {
+  if (!openPanelId) return;
+  const panel = $(openPanelId);
+  const btn = $('staff').querySelector(`button[data-panel="${openPanelId}"]`);
+  openPanelId = '';
+  panel.classList.add('panel-out');
+  $('panelBackdrop').classList.add('out');
+  panelButtons().forEach((b) => { b.classList.remove('on'); b.setAttribute('aria-expanded', 'false'); });
+  document.body.classList.remove('panel-open');
+  setTimeout(() => {
+    if (openPanelId === panel.id) return; // reopened meanwhile
+    panel.hidden = true;
+    panel.classList.remove('panel-out');
+    if (!openPanelId) {
+      $('panelBackdrop').hidden = true;
+      $('panelBackdrop').classList.remove('out');
+    }
+  }, 300);
+  if (btn) btn.focus({ preventScroll: true });
+}
+
+function openPanel(id) {
+  if (openPanelId === id) return closePanel();
+  if (openPanelId) {
+    const prev = $(openPanelId);
+    prev.hidden = true;
+    prev.classList.remove('panel-out');
+  }
+  openPanelId = id;
+  const panel = $(id);
+  panel.classList.remove('panel-out');
+  panel.hidden = false;
+  panel.scrollTop = 0;
+  $('panelBackdrop').classList.remove('out');
+  $('panelBackdrop').hidden = false;
+  document.body.classList.add('panel-open');
+  panelButtons().forEach((b) => {
+    const on = b.dataset.panel === id;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-expanded', String(on));
+  });
+  panel.querySelector('.panel-close').focus({ preventScroll: true });
+  for (const el of [panel, $('panelBackdrop')]) {
+    el.classList.remove('opening');
+    void el.offsetWidth;
+    el.classList.add('opening');
+    clearTimeout(el.openTimer);
+    el.openTimer = setTimeout(() => el.classList.remove('opening'), 600);
+  }
+}
+
 $('staff').querySelector('.panel-toggles').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-panel]');
-  if (!btn) return;
-  const panel = $(btn.dataset.panel);
-  const open = panel.hidden;
-  panel.hidden = !open;
-  btn.classList.toggle('on', open);
-  btn.setAttribute('aria-expanded', String(open));
-  if (open) {
-    panel.classList.remove('panel-in');
-    void panel.offsetWidth;
-    panel.classList.add('panel-in');
-    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }
+  if (btn) openPanel(btn.dataset.panel);
+});
+$('staff').addEventListener('click', (e) => {
+  if (e.target.closest('button[data-close]')) closePanel();
+});
+$('panelBackdrop').addEventListener('click', closePanel);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && openPanelId && !$('photoDialog').open) closePanel();
 });
 
 $('historyTabs').addEventListener('click', (e) => {

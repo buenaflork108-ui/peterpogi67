@@ -574,8 +574,66 @@ dialog img { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto 1
 .panel-btn.on { color: #fff; border-color: transparent; background: linear-gradient(135deg, var(--accent), var(--accent-2)); box-shadow: 0 8px 18px -8px rgba(217, 128, 95, 0.75); }
 .panel-btn.on .icon:last-child { transform: rotate(180deg); }
 .panel-btn.on .unread-badge { background: #fff; color: var(--accent); }
-.panel { scroll-margin-top: 16px; }
-.panel.panel-in { animation: rise 0.55s var(--ease) both; }
+.panel-btn.on .icon:last-child { transform: translateX(3px); }
+
+/* Side panels for Appointment History, Barbers and Barber Notifications */
+.panel {
+  position: fixed;
+  z-index: 40;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(1080px, 100vw);
+  margin: 0;
+  overflow-y: auto;
+  border-radius: 22px 0 0 22px;
+  background: var(--surface-solid);
+  border: 1px solid var(--line);
+  border-right: 0;
+  box-shadow: -30px 0 60px -20px rgba(0, 0, 0, 0.8);
+  padding: 22px 26px 40px;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.panel:hover { box-shadow: -30px 0 60px -20px rgba(0, 0, 0, 0.8); }
+/* The slide-in runs only while .opening is set (removed after 0.6s), so the panel always ends fully visible. */
+.panel.opening { animation: panelIn 0.42s var(--ease) both; }
+.panel.panel-out { animation: panelOut 0.3s ease forwards; }
+#barbersBox, #notesBox { width: min(720px, 100vw); }
+.panel-head {
+  position: sticky;
+  top: -22px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: -22px -26px 10px;
+  padding: 18px 60px 14px;
+  background: var(--surface-solid);
+  border-bottom: 1px solid var(--line);
+}
+.panel-head h2 { margin: 0; }
+.panel-close { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; padding: 0; justify-content: center; font-size: 18px; }
+.panel-close:hover:not(:disabled) { transform: translateY(-50%) rotate(90deg); }
+.panel-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  background: rgba(0, 0, 0, 0.6);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+.panel-backdrop.opening { animation: fadeIn 0.3s ease both; }
+.panel-backdrop.out { animation: fadeOut 0.3s ease forwards; }
+body.panel-open { overflow: hidden; }
+@keyframes panelIn { from { transform: translateX(100%); opacity: 0.4; } to { transform: none; opacity: 1; } }
+@keyframes panelOut { to { transform: translateX(100%); opacity: 0.4; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { to { opacity: 0; } }
+@media (max-width: 600px) {
+  .panel { border-radius: 0; padding: 22px 16px 40px; }
+  .panel-head { margin: -22px -16px 10px; }
+}
 
 /* ---------- Hairstyle edit / delete ---------- */
 td.actions { white-space: nowrap; }

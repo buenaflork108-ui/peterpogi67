@@ -34,9 +34,9 @@
 
   <main class="staff" id="staff" hidden>
     <div class="panel-toggles reveal" role="group" aria-label="Show sections">
-      <button type="button" class="plain panel-btn" data-panel="historyBox" aria-expanded="false" aria-controls="historyBox"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg> Appointment History <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <button type="button" class="plain panel-btn" data-panel="barbersBox" aria-expanded="false" aria-controls="barbersBox"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Barbers <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-      <button type="button" class="plain panel-btn" data-panel="notesBox" aria-expanded="false" aria-controls="notesBox"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> Barber Notifications <span class="unread-badge" id="notesTotal" hidden>0</span> <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <button type="button" class="plain panel-btn" data-panel="historyBox" aria-expanded="false" aria-controls="historyBox"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg> Appointment History <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button type="button" class="plain panel-btn" data-panel="barbersBox" aria-expanded="false" aria-controls="barbersBox"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg> Barbers <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      <button type="button" class="plain panel-btn" data-panel="notesBox" aria-expanded="false" aria-controls="notesBox"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg> Barber Notifications <span class="unread-badge" id="notesTotal" hidden>0</span> <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
     </div>
 
     <section class="box reveal" style="--i:0">
@@ -59,8 +59,11 @@
       </div>
     </section>
 
-    <section class="box panel" id="historyBox" hidden>
-      <h2>Appointment History</h2>
+    <section class="box panel" id="historyBox" hidden role="dialog" aria-modal="true" aria-label="Appointment History">
+      <div class="panel-head">
+        <h2>Appointment History</h2>
+        <button type="button" class="plain panel-close" data-close aria-label="Close Appointment History"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
       <p class="step-sub">Finished appointments, kept in the database. Change a status here to fix a mistake.</p>
       <div class="history-bar">
         <div class="tabs history-tabs" id="historyTabs" role="tablist">
@@ -86,8 +89,11 @@
       </div>
     </section>
 
-    <section class="box panel" id="barbersBox" hidden>
-      <h2>Barbers</h2>
+    <section class="box panel" id="barbersBox" hidden role="dialog" aria-modal="true" aria-label="Barbers">
+      <div class="panel-head">
+        <h2>Barbers</h2>
+        <button type="button" class="plain panel-close" data-close aria-label="Close Barbers"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
       <p class="step-sub">Customers see every barber here and how free each one is.</p>
       <ul class="barber-list" id="barberList"></ul>
       <form class="barber-add" id="barberForm" novalidate>
@@ -97,8 +103,11 @@
       <p class="msg" id="barberMsg"></p>
     </section>
 
-    <section class="box panel" id="notesBox" hidden>
-      <h2>Barber Notifications</h2>
+    <section class="box panel" id="notesBox" hidden role="dialog" aria-modal="true" aria-label="Barber Notifications">
+      <div class="panel-head">
+        <h2>Barber Notifications</h2>
+        <button type="button" class="plain panel-close" data-close aria-label="Close Barber Notifications"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+      </div>
       <p class="step-sub">Each barber gets a notification when a customer books them. Pick a barber to open their inbox.</p>
       <div class="inbox-pick" id="inboxPick"></div>
       <div class="inbox" id="inbox" hidden>
@@ -154,6 +163,8 @@
       </section>
     </div>
   </main>
+
+  <div class="panel-backdrop" id="panelBackdrop" hidden></div>
 
   <dialog id="photoDialog">
     <img id="dialogImg" alt="Customer reference photo">
