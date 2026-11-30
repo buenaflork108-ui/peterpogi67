@@ -15,7 +15,7 @@ Staff, on `admin.html` behind a PIN, can:
 - add new hairstyles
 
 - Live URL: _add your onrender.com link here_
-- GitHub: _add your repository link here_
+- GitHub: https://github.com/buenaflork108-ui/mirasol-salon-booking
 
 ## Rubric checklist
 
