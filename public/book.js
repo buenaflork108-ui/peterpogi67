@@ -28,7 +28,10 @@ const selectedStyle = () => state.styles.find((s) => s.id === state.styleId);
 
 async function getHairstyles() {
   const res = await api('/api/hairstyles');
-  state.styles = res.data;
+  // K-Pop first, featured looks at the front of their group, then by price.
+  const order = (c) => res.categories.indexOf(c);
+  state.styles = res.data.sort((a, b) => order(a.category) - order(b.category)
+    || (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || a.price - b.price);
   $('tabs').innerHTML = ['', ...res.categories]
     .map((c) => `<button type="button" data-cat="${c}" class="${c === state.category ? 'on' : ''}">${c || 'All'}</button>`)
     .join('');
@@ -39,9 +42,13 @@ async function getHairstyles() {
 function renderStyles() {
   const list = state.styles.filter((s) => !state.category || s.category === state.category);
   $('styles').innerHTML = list.length
-    ? list.map((s) => `
-      <button type="button" class="style ${s.id === state.styleId ? 'on' : ''}" data-id="${s.id}">
-        <img src="${esc(s.photo)}" alt="${esc(s.name)}">
+    ? list.map((s, i) => `
+      <button type="button" class="style ${s.id === state.styleId ? 'on' : ''}" data-id="${s.id}" style="--i:${i}">
+        <span class="img-wrap">
+          <img src="${esc(s.photo)}" alt="${esc(s.name)}" loading="lazy">
+          ${s.category === 'K-Pop' ? '<span class="tag">K-Pop</span>' : ''}
+          <span class="check" aria-hidden="true">✓</span>
+        </span>
         <span class="style-info">
           <span class="style-name">${esc(s.name)}</span>
           <span class="style-meta">${peso(s.price)} &middot; ${hours(s.duration)}</span>
@@ -75,7 +82,7 @@ async function getSlots() {
       ? `${style.name} takes ${hours(style.duration)}. Crossed-out times are taken.`
       : 'No open times for this stylist on this day. Try another date or stylist.';
     $('slots').innerHTML = res.slots
-      .map((s) => `<button type="button" data-time="${s.time}" ${s.available ? '' : 'disabled'}>${s.label}</button>`)
+      .map((s, i) => `<button type="button" data-time="${s.time}" style="--i:${i}" ${s.available ? '' : 'disabled'}>${s.label}</button>`)
       .join('');
   } catch (err) {
     $('slotNote').textContent = err.message;
@@ -84,16 +91,26 @@ async function getSlots() {
   updateSummary();
 }
 
+// Sets a summary value and gives it a little bounce when it changes.
+function setSum(id, value) {
+  const el = $(id);
+  if (el.textContent === value) return;
+  el.textContent = value;
+  el.classList.remove('bump');
+  void el.offsetWidth;
+  el.classList.add('bump');
+}
+
 function updateSummary() {
   const style = selectedStyle();
   const date = $('date').value;
-  $('sumStyle').textContent = style ? style.name : '-';
-  $('sumStylist').textContent = $('stylist').value || '-';
-  $('sumDate').textContent = date ? formatDate(date) : '-';
-  $('sumTime').textContent = state.time
+  setSum('sumStyle', style ? style.name : '-');
+  setSum('sumStylist', $('stylist').value || '-');
+  setSum('sumDate', date ? formatDate(date) : '-');
+  setSum('sumTime', state.time
     ? $('slots').querySelector(`[data-time="${state.time}"]`).textContent
-    : '-';
-  $('sumPrice').textContent = style ? peso(style.price) : '-';
+    : '-');
+  setSum('sumPrice', style ? peso(style.price) : '-');
 }
 
 // Shrinks the photo before upload so it fits in one database record.
@@ -126,7 +143,7 @@ $('styles').addEventListener('click', (e) => {
   const btn = e.target.closest('.style');
   if (!btn) return;
   state.styleId = btn.dataset.id;
-  renderStyles();
+  $('styles').querySelectorAll('.style').forEach((b) => b.classList.toggle('on', b === btn));
   getSlots();
 });
 
@@ -203,7 +220,8 @@ $('bookBtn').addEventListener('click', async () => {
 
 function showConfirmation(b) {
   $('summary').innerHTML = `
-    <h2>Booked</h2>
+    <svg class="done-check" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-15"/></svg>
+    <h2>You're booked!</h2>
     <p class="small muted">Reference number</p>
     <p class="ref">${esc(b.id)}</p>
     <dl>

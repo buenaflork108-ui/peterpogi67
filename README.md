@@ -102,7 +102,7 @@ Example 400 response:
 
 **Never upload that key file to GitHub or share it.** It is already listed in `.gitignore`.
 
-The first time the app connects to an empty Firestore, it adds 13 sample hairstyles and 5 sample bookings. To replace the sample photos with your own, add hairstyles on the staff page using any `https://` image link.
+The first time the app connects to an empty Firestore, it adds 21 sample hairstyles (including 8 K-pop idol looks) and 5 sample bookings. K-pop looks missing from an existing database are added on the next start. To replace the sample photos with your own, add hairstyles on the staff page using any `https://` image link.
 
 ## Running locally
 

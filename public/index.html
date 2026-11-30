@@ -4,29 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Mirasol Hair Studio - Book</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Poppins:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="bar">
-    <div><strong>Mirasol Hair Studio</strong> <span class="bar-sub">Book an appointment</span></div>
-    <div class="bar-right">
-      <span class="bar-sub">Mon-Sat, 9:00 AM - 6:00 PM</span>
-      <a href="admin.html">Staff</a>
+  <header class="hero">
+    <h1 class="brand"><span class="brand-mark" aria-hidden="true">✂</span><span class="brand-text">Mirasol Hair Studio</span></h1>
+    <p class="tagline">Book your next look</p>
+    <span class="hours">Mon–Sat · 9:00 AM – 6:00 PM</span>
+    <div>
+      <nav class="switch" data-on="book" data-home="book" aria-label="Pages">
+        <span class="pill" aria-hidden="true"></span>
+        <a href="/" class="active" data-page="book" aria-current="page"><span class="ico">📅</span> Booking</a>
+        <a href="admin.html" data-page="staff"><span class="ico">💼</span> Staff</a>
+      </nav>
     </div>
   </header>
 
   <main class="book">
     <div class="steps">
-      <section class="box">
-        <div class="box-head">
-          <h2>1. Choose a hairstyle</h2>
-          <div class="tabs" id="tabs"></div>
-        </div>
+      <section class="box reveal" style="--i:0">
+        <div class="step-num">1</div>
+        <h2>Choose a hairstyle</h2>
+        <p class="step-sub">Browse our looks, including K-pop idol inspired styles</p>
+        <div class="tabs" id="tabs"></div>
         <div class="styles" id="styles"><p class="muted">Loading...</p></div>
       </section>
 
-      <section class="box">
-        <h2>2. Date, stylist and time</h2>
+      <section class="box reveal" style="--i:1">
+        <div class="step-num">2</div>
+        <h2>Date, stylist and time</h2>
+        <p class="step-sub">Pick when you'd like to come in</p>
         <div class="pair">
           <label>Date <input type="date" id="date"></label>
           <label>Stylist <select id="stylist"></select></label>
@@ -35,8 +45,10 @@
         <div class="slots" id="slots"></div>
       </section>
 
-      <section class="box">
-        <h2>3. Your details</h2>
+      <section class="box reveal" style="--i:2">
+        <div class="step-num">3</div>
+        <h2>Your details</h2>
+        <p class="step-sub">So we know who to expect</p>
         <form id="details" novalidate>
           <div class="pair">
             <label>Full name <input name="customer" maxlength="60" autocomplete="name"></label>
@@ -58,7 +70,8 @@
       </section>
     </div>
 
-    <aside class="box summary" id="summary">
+    <aside class="box summary reveal" style="--i:3" id="summary">
+      <div class="step-num">✓</div>
       <h2>Your booking</h2>
       <dl>
         <dt>Hairstyle</dt><dd id="sumStyle">-</dd>
@@ -73,6 +86,9 @@
     </aside>
   </main>
 
+  <footer>K-pop looks are hairstyle inspiration only. Mirasol Hair Studio is not affiliated with the artists shown. Photos credited under each style.</footer>
+
+  <script src="ui.js"></script>
   <script src="book.js"></script>
 </body>
 </html>

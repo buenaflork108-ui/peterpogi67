@@ -3,7 +3,7 @@ const db = require('./db');
 const { STYLISTS, checkDate, isFree, slotsFor, hourOf, CLOSE, nowPH } = require('./schedule');
 
 const router = express.Router();
-const CATEGORIES = ['Women', 'Men', 'Color', 'Treatment'];
+const CATEGORIES = ['K-Pop', 'Women', 'Men', 'Color', 'Treatment'];
 const STATUSES = ['booked', 'done', 'cancelled', 'no-show'];
 const MAX_PHOTO_LENGTH = 700000; // about 500 KB of JPEG, keeps each Firestore document under 1 MB
 

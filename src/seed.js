@@ -85,6 +85,59 @@ const hairstyles = [
   },
 ];
 
+// K-pop idol inspired looks. Photos are CC BY licensed from Wikimedia Commons.
+// The salon is not affiliated with these artists; the photos only show the hairstyle.
+const kpopStyles = [
+  {
+    name: 'Gehlee Copper Long Straight', category: 'K-Pop', price: 2800, duration: 3, featured: true,
+    description: 'Gehlee Dangca (UNIS) inspired. Copper-orange color, sleek long hair, center part.',
+    photo: '/img/gehlee-dangca.jpg',
+    credit: 'TV10, CC BY 3.0 (cropped from a UNIS group photo)',
+  },
+  {
+    name: 'Jungkook Long Fringe Cut', category: 'K-Pop', price: 350, duration: 1,
+    description: 'Jungkook (BTS) inspired. Long, piecey bangs with a two-block cut.',
+    photo: commons('f/f6/Jung_Kook_of_BTS%2C_February_12%2C_2026_%281%29.png'),
+    credit: 'K-POPIT, CC BY 4.0',
+  },
+  {
+    name: 'V Textured Wavy Fringe', category: 'K-Pop', price: 1500, duration: 2,
+    description: 'V (BTS) inspired. Messy texture with soft waves. Includes a light perm.',
+    photo: commons('d/d4/BTS%27s_V_20251004_04.jpg'),
+    credit: 'TV10, CC BY 3.0',
+  },
+  {
+    name: 'Jimin Soft Mullet', category: 'K-Pop', price: 400, duration: 1,
+    description: 'Jimin (BTS) inspired. Full fringe with a longer back at the nape.',
+    photo: 'https://upload.wikimedia.org/wikipedia/commons/3/33/Jimin_on_the_way_to_SBS_Radio%2C_31_March_2023_%282%29.jpg',
+    credit: 'K-POPIT / TV10, CC BY 3.0',
+  },
+  {
+    name: 'Nayeon Half-Up Layers', category: 'K-Pop', price: 650, duration: 1,
+    description: 'Nayeon (TWICE) inspired. Long face-framing layers, styled half-up.',
+    photo: commons('7/72/Nayeon_251120_1.jpg'),
+    credit: 'TV10, CC BY 4.0',
+  },
+  {
+    name: 'Tzuyu Sleek Long Straight', category: 'K-Pop', price: 2500, duration: 3,
+    description: 'Tzuyu (TWICE) inspired. Glossy jet-black straightening, waist length.',
+    photo: commons('1/19/Twice_in_Seattle_2026_-_TWICE._Tzuyu_%2855045325500%29_%28cropped%29.jpg'),
+    credit: 'David Lee, CC BY 4.0',
+  },
+  {
+    name: 'Sana Brown Soft Waves', category: 'K-Pop', price: 2200, duration: 3,
+    description: 'Sana (TWICE) inspired. Warm brown color with loose, bouncy waves.',
+    photo: commons('3/38/Sana_Minatozaki_in_April_2026.png'),
+    credit: 'TV10, CC BY 4.0',
+  },
+  {
+    name: 'Momo Wispy Bangs & Bun', category: 'K-Pop', price: 450, duration: 1,
+    description: 'Momo (TWICE) inspired. See-through bangs cut plus a messy top bun.',
+    photo: commons('0/08/TWICE_MOMO_April_2024.jpg'),
+    credit: 'TV10, CC BY 3.0',
+  },
+];
+
 // [hairstyle name, customer, mobile, stylist, day offset, time]
 const bookings = [
   ['Fade', 'Paolo Villanueva', '09171234567', 'Marco Dizon', 0, '10:00'],
@@ -100,9 +153,21 @@ function workday(offset) {
   return date;
 }
 
+// Adds any K-pop looks that an older database doesn't have yet. Returns how many were added.
+async function addMissingStyles({ findHairstyleByName, addHairstyle }) {
+  let added = 0;
+  for (const h of kpopStyles) {
+    if (!(await findHairstyleByName(h.name))) {
+      await addHairstyle(h);
+      added++;
+    }
+  }
+  return added;
+}
+
 module.exports = async function seed({ addHairstyle, createBooking }) {
   const saved = {};
-  for (const h of hairstyles) saved[h.name] = await addHairstyle(h);
+  for (const h of [...kpopStyles, ...hairstyles]) saved[h.name] = await addHairstyle(h);
 
   for (const [style, customer, mobile, stylist, offset, time] of bookings) {
     const h = saved[style];
@@ -118,3 +183,4 @@ module.exports = async function seed({ addHairstyle, createBooking }) {
     });
   }
 };
+module.exports.addMissingStyles = addMissingStyles;

@@ -38,6 +38,9 @@ async function connect() {
   if ((await getHairstyles()).length === 0) {
     await seed({ addHairstyle, createBooking });
     console.log('Loaded sample hairstyles and bookings');
+  } else {
+    const added = await seed.addMissingStyles({ findHairstyleByName, addHairstyle });
+    if (added) console.log(`Added ${added} K-pop hairstyle(s)`);
   }
 }
 

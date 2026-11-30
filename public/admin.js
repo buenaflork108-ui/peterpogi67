@@ -51,8 +51,8 @@ async function getBookings() {
   $('daySummary').textContent = `${res.summary.active} appointment(s), expected ${peso(res.summary.expected)} (excluding cancelled)`;
 
   $('bookingRows').innerHTML = res.data.length
-    ? res.data.map((b) => `
-      <tr class="${b.status === 'cancelled' ? 'cancelled' : ''}">
+    ? res.data.map((b, i) => `
+      <tr class="${b.status === 'cancelled' ? 'cancelled' : ''}" style="--i:${i}">
         <td>${timeRange(b.time, b.duration)}</td>
         <td>${esc(b.id)}</td>
         <td>${esc(b.customer)}</td>
@@ -79,8 +79,8 @@ async function getHairstyles() {
   if (!$('styleCategory').options.length) {
     $('styleCategory').innerHTML = res.categories.map((c) => `<option>${c}</option>`).join('');
   }
-  $('styleRows').innerHTML = res.data.map((s) => `
-    <tr>
+  $('styleRows').innerHTML = res.data.map((s, i) => `
+    <tr style="--i:${i}">
       <td><img class="thumb" src="${esc(s.photo)}" alt="" loading="lazy"></td>
       <td>${esc(s.name)}</td>
       <td>${esc(s.category)}</td>
