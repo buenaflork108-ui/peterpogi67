@@ -6,25 +6,25 @@
   <title>Mirasol Hair Studio - Staff</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&family=Poppins:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="hero">
-    <h1 class="brand"><span class="brand-mark" aria-hidden="true">✂</span><span class="brand-text">Mirasol Hair Studio</span></h1>
+    <h1 class="brand"><span class="brand-mark"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="3"/><path d="M8.12 8.12 12 12"/><path d="M20 4 8.12 15.88"/><circle cx="6" cy="18" r="3"/><path d="M14.8 14.8 20 20"/></svg></span><span class="brand-text">Mirasol Hair Studio</span></h1>
     <p class="tagline">Staff dashboard</p>
     <div>
       <nav class="switch" data-on="staff" data-home="staff" aria-label="Pages">
         <span class="pill" aria-hidden="true"></span>
-        <a href="/" data-page="book"><span class="ico">📅</span> Booking</a>
-        <a href="admin.html" class="active" data-page="staff" aria-current="page"><span class="ico">💼</span> Staff</a>
+        <a href="/" data-page="book"><span class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span> Booking</a>
+        <a href="admin.html" class="active" data-page="staff" aria-current="page"><span class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span> Staff</a>
       </nav>
     </div>
     <span class="status-chip" id="dbStatus"></span>
   </header>
 
   <form id="pinForm" class="box pin reveal" hidden>
-    <div class="lock" aria-hidden="true">🔒</div>
+    <div class="lock"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
     <h2>Staff PIN</h2>
     <label>PIN <input type="password" id="pin" inputmode="numeric" autocomplete="off"></label>
     <button type="submit">Open Dashboard</button>
@@ -35,9 +35,9 @@
     <section class="box reveal" style="--i:0">
       <h2>Appointments</h2>
       <div class="filters">
-        <button type="button" class="plain" id="prevDay">‹ Prev</button>
+        <button type="button" class="plain" id="prevDay"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Prev</button>
         <input type="date" id="day">
-        <button type="button" class="plain" id="nextDay">Next ›</button>
+        <button type="button" class="plain" id="nextDay">Next <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
         <button type="button" class="plain" id="today">Today</button>
       </div>
       <p class="small" id="daySummary"></p>

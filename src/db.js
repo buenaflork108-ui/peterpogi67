@@ -46,8 +46,8 @@ async function connect() {
 
 function status() {
   return firestore
-    ? { engine: 'Firebase Firestore', project: projectId, connected: true }
-    : { engine: 'In-memory', connected: true };
+    ? { engine: 'Cloud database', connected: true }
+    : { engine: 'Local memory', connected: true };
 }
 
 const validId = (id) => typeof id === 'string' && id.length > 0 && id.length < 100 && !id.includes('/');

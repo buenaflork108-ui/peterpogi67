@@ -31,7 +31,6 @@ async function api(path, data) {
   const res = await fetch(path, options);
   const body = await res.json().catch(() => ({}));
   if (res.status === 401) {
-    sessionStorage.removeItem('pin');
     showPinForm('Wrong PIN');
   }
   if (!res.ok) throw new Error(body.error || `Request failed (${res.status})`);
@@ -91,7 +90,9 @@ async function getHairstyles() {
 
 async function getStatus() {
   const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
-  $('dbStatus').textContent = h ? `${h.host} / ${h.database.engine}` : 'Server not reachable';
+  $('dbStatus').textContent = h
+    ? (h.database.engine === 'Cloud database' ? 'Online · Database connected' : 'Local test mode')
+    : 'Server not reachable';
 }
 
 async function openStaff() {
@@ -105,7 +106,7 @@ $('pinForm').addEventListener('submit', async (e) => {
   pin = $('pin').value.trim();
   try {
     await openStaff();
-    sessionStorage.setItem('pin', pin);
+    $('pin').value = '';
   } catch (err) {
     if (!$('pinForm').hidden) return;
     $('pinMsg').textContent = err.message;
@@ -160,6 +161,13 @@ $('styleForm').addEventListener('submit', async (e) => {
 $('day').value = todayPH();
 getStatus();
 
-pin = sessionStorage.getItem('pin') || '';
-if (pin) openStaff().catch(() => {});
-else showPinForm();
+// The PIN is asked every time the staff page opens; it is never saved in the browser.
+showPinForm();
+
+// If the browser restores this page from its back/forward cache, lock it again.
+window.addEventListener('pageshow', (e) => {
+  if (!e.persisted) return;
+  pin = '';
+  $('pin').value = '';
+  showPinForm();
+});

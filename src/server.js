@@ -15,7 +15,7 @@ app.get('/api/health', (_req, res) => {
   res.status(200).json({
     status: 'ok',
     database: db.status(),
-    host: process.env.RENDER ? 'Render' : 'local',
+    host: process.env.RENDER ? 'online' : 'local',
     uptime: Math.round(process.uptime()),
   });
 });
@@ -39,6 +39,6 @@ if (!process.env.ADMIN_PIN) console.warn('ADMIN_PIN not set, staff PIN is 1234')
 db.connect()
   .then(() => app.listen(PORT, () => console.log(`Server running on port ${PORT}`)))
   .catch((err) => {
-    console.error('Could not connect to Firebase:', err.message);
+    console.error('Could not connect to the database:', err.message);
     process.exit(1);
   });

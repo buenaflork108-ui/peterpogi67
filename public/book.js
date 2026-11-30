@@ -47,7 +47,7 @@ function renderStyles() {
         <span class="img-wrap">
           <img src="${esc(s.photo)}" alt="${esc(s.name)}" loading="lazy">
           ${s.category === 'K-Pop' ? '<span class="tag">K-Pop</span>' : ''}
-          <span class="check" aria-hidden="true">✓</span>
+          <span class="check"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
         </span>
         <span class="style-info">
           <span class="style-name">${esc(s.name)}</span>
