@@ -57,7 +57,7 @@ async function getBookings() {
         <td>${esc(b.mobile)}</td>
         <td>${esc(b.hairstyle)}</td>
         <td>${esc(b.stylist)}</td>
-        <td class="num">${peso(b.price)}</td>
+        <td class="num">${b.price ? peso(b.price) : 'At salon'}</td>
         <td>
           ${b.hasPhoto ? `<button type="button" class="plain" data-photo="${esc(b.id)}">View photo</button>` : ''}
           ${b.notes ? `<span class="note">${esc(b.notes)}</span>` : ''}
@@ -79,10 +79,10 @@ async function getHairstyles() {
   }
   $('styleRows').innerHTML = res.data.map((s, i) => `
     <tr style="--i:${i}">
-      <td><img class="thumb" src="${esc(s.photo)}" alt="" loading="lazy"></td>
+      <td>${s.photo ? `<img class="thumb" src="${esc(s.photo)}" alt="" loading="lazy">` : '<span class="thumb thumb-empty"></span>'}</td>
       <td>${esc(s.name)}</td>
       <td>${esc(s.category)}</td>
-      <td class="num">${peso(s.price)}</td>
+      <td class="num">${s.custom ? 'At salon' : peso(s.price)}</td>
       <td class="num">${s.duration}</td>
     </tr>`).join('');
 }

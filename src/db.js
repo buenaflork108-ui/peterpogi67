@@ -50,7 +50,7 @@ async function connect() {
     console.log('Loaded sample hairstyles and bookings');
   } else {
     const added = await seed.addMissingStyles({ findHairstyleByName, addHairstyle });
-    if (added) console.log(`Added ${added} K-pop hairstyle(s)`);
+    if (added) console.log(`Added ${added} missing hairstyle(s)`);
   }
 }
 

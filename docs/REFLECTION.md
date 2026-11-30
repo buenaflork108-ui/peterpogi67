@@ -1,6 +1,6 @@
 # Part 1: Cloud and PaaS Reflection
 
-**System:** PeterPogi67 Booking System
+**System:** Coolto Cuts Booking System
 **Stack:** Node.js + Express on Render (PaaS), Firebase Firestore (managed database), GitHub
 
 ## Why we used PaaS (Render) instead of IaaS (a virtual machine)

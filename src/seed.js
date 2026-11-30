@@ -12,6 +12,15 @@ const hairstyles = [
   },
 ];
 
+// A "something else" choice: the customer describes the look in the notes or with a photo,
+// and the barber gives the price at the salon.
+const customStyle = {
+  name: 'Others', category: 'Others', price: 0, duration: 1, custom: true,
+  description: "Don't see your hairstyle? Pick this and describe it in the notes or upload a photo.",
+  photo: '',
+  credit: '',
+};
+
 // K-pop idol inspired looks. Photos are CC BY licensed from Wikimedia Commons, except Gehlee's (supplied by the owner).
 // The salon is not affiliated with these artists; the photos only show the hairstyle.
 const kpopStyles = [
@@ -80,10 +89,10 @@ function workday(offset) {
   return date;
 }
 
-// Adds any K-pop looks that an older database doesn't have yet. Returns how many were added.
+// Adds any K-pop looks or the "Others" choice that an older database doesn't have yet. Returns how many were added.
 async function addMissingStyles({ findHairstyleByName, addHairstyle }) {
   let added = 0;
-  for (const h of kpopStyles) {
+  for (const h of [...kpopStyles, customStyle]) {
     if (!(await findHairstyleByName(h.name))) {
       await addHairstyle(h);
       added++;
@@ -94,7 +103,7 @@ async function addMissingStyles({ findHairstyleByName, addHairstyle }) {
 
 module.exports = async function seed({ addHairstyle, createBooking }) {
   const saved = {};
-  for (const h of [...kpopStyles, ...hairstyles]) saved[h.name] = await addHairstyle(h);
+  for (const h of [...kpopStyles, ...hairstyles, customStyle]) saved[h.name] = await addHairstyle(h);
 
   for (const [style, customer, mobile, stylist, offset, time] of bookings) {
     const h = saved[style];

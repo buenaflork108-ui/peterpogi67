@@ -1,4 +1,4 @@
-# PeterPogi67 - Salon Booking
+# Coolto Cuts - Salon Booking
 
 IT 412 Platform Technologies final project. It runs on Render and stores data in Firebase Firestore.
 
@@ -98,7 +98,7 @@ Example 400 response:
 
 ## Setting up Firebase
 
-1. Go to console.firebase.google.com, click **Create a project**, and give it a name, for example `peterpogi67`. Google Analytics is not needed.
+1. Go to console.firebase.google.com, click **Create a project**, and give it a name, for example `coolto-cuts`. Google Analytics is not needed.
 2. In the left menu, open **Build > Firestore Database > Create database**.
    - Pick a location (`asia-southeast1` is Singapore, the closest).
    - Choose **Start in production mode**. The app talks to Firestore only through the server, so browsers don't need direct access.
@@ -107,7 +107,7 @@ Example 400 response:
 
 **Never upload that key file to GitHub or share it.** It is already listed in `.gitignore`.
 
-The first time the app connects to an empty Firestore, it adds 9 sample hairstyles (8 K-pop idol looks plus Hair Rebond) and 5 sample bookings. K-pop looks missing from an existing database are added on the next start. To replace the sample photos with your own, add hairstyles on the staff page using any `https://` image link.
+The first time the app connects to an empty Firestore, it adds 10 hairstyle choices (8 K-pop idol looks, Hair Rebond, and an "Others" choice where customers describe their own idea) and 5 sample bookings. K-pop looks missing from an existing database are added on the next start. To replace the sample photos with your own, add hairstyles on the staff page using any `https://` image link.
 
 ## Running locally
 

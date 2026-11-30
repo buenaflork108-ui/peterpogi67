@@ -4,6 +4,9 @@ const state = { styles: [], category: '', styleId: '', stylist: '', time: '', ph
 const peso = (n) => '₱' + Number(n).toLocaleString('en-PH');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const hours = (n) => (n === 1 ? '1 hr' : `${n} hrs`);
+// "Others" has no fixed price; the barber quotes it at the salon.
+const priceOf = (s) => (s.custom || !s.price ? 'Price at salon' : peso(s.price));
+const ideaIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 
 // Today's date in Philippine time, as YYYY-MM-DD.
 function todayPH() {
@@ -31,6 +34,7 @@ async function getHairstyles() {
   // K-Pop first, featured looks at the front of their group, then by price.
   const order = (c) => res.categories.indexOf(c);
   state.styles = res.data.sort((a, b) => order(a.category) - order(b.category)
+    || (a.custom ? 1 : 0) - (b.custom ? 1 : 0)
     || (b.featured ? 1 : 0) - (a.featured ? 1 : 0) || a.price - b.price);
   $('tabs').innerHTML = ['', ...res.categories]
     .map((c) => `<button type="button" data-cat="${c}" class="${c === state.category ? 'on' : ''}">${c || 'All'}</button>`)
@@ -44,13 +48,15 @@ function renderStyles() {
     ? list.map((s, i) => `
       <button type="button" class="style ${s.id === state.styleId ? 'on' : ''}" data-id="${s.id}" style="--i:${i}">
         <span class="img-wrap">
-          <img src="${esc(s.photo)}" alt="${esc(s.name)}" loading="lazy">
+          ${s.photo
+            ? `<img src="${esc(s.photo)}" alt="${esc(s.name)}" loading="lazy">`
+            : `<span class="placeholder">${ideaIcon}<span>Your own idea</span></span>`}
           ${s.category === 'K-Pop' ? '<span class="tag">K-Pop</span>' : ''}
           <span class="check"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>
         </span>
         <span class="style-info">
           <span class="style-name">${esc(s.name)}</span>
-          <span class="style-meta">${peso(s.price)} &middot; ${hours(s.duration)}</span>
+          <span class="style-meta">${priceOf(s)} &middot; ${s.custom ? 'about ' : ''}${hours(s.duration)}</span>
           ${s.description ? `<span class="style-desc">${esc(s.description)}</span>` : ''}
           ${s.credit ? `<span class="credit">Photo: ${esc(s.credit)}</span>` : ''}
         </span>
@@ -164,7 +170,7 @@ function updateSummary() {
   setSum('sumTime', state.time
     ? $('slots').querySelector(`[data-time="${state.time}"]`).textContent
     : '-');
-  setSum('sumPrice', style ? peso(style.price) : '-');
+  setSum('sumPrice', style ? priceOf(style) : '-');
 }
 
 // Shrinks the photo before upload so it fits in one database record.
@@ -198,6 +204,10 @@ $('styles').addEventListener('click', (e) => {
   if (!btn) return;
   state.styleId = btn.dataset.id;
   $('styles').querySelectorAll('.style').forEach((b) => b.classList.toggle('on', b === btn));
+  const custom = selectedStyle() && selectedStyle().custom;
+  $('details').notes.placeholder = custom
+    ? 'Describe the hairstyle you want (or upload a photo below)'
+    : 'e.g. keep the length, hair is colored';
   getBarbers();
 });
 
@@ -250,6 +260,10 @@ $('bookBtn').addEventListener('click', async () => {
   if (!state.styleId) return showError('Choose a hairstyle');
   if (!state.stylist) return showError('Choose a barber');
   if (!state.time) return showError('Pick a time');
+  if (selectedStyle().custom && !form.notes.value.trim() && !state.photo) {
+    form.notes.focus();
+    return showError('For "Others", describe the hairstyle you want or add a photo');
+  }
 
   const btn = $('bookBtn');
   btn.disabled = true;
@@ -292,7 +306,7 @@ function showConfirmation(b) {
       <dt>Barber</dt><dd>${esc(b.stylist)}</dd>
       <dt>Date</dt><dd>${formatDate(b.date)}</dd>
       <dt>Time</dt><dd>${$('sumTime').textContent}</dd>
-      <dt>Price</dt><dd>${peso(b.price)}</dd>
+      <dt>Price</dt><dd>${b.price ? peso(b.price) : 'Price at salon'}</dd>
     </dl>
     <p class="small muted">Please arrive 10 minutes early. Show this reference number at the counter.</p>
     <button type="button" onclick="location.reload()">Book Another</button>`;

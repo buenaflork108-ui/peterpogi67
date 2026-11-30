@@ -168,6 +168,10 @@ router.post('/bookings', wrap(async (req, res) => {
   const style = await db.getHairstyle(String(body.hairstyleId));
   if (!style) return res.status(404).json({ error: 'Hairstyle not found' });
 
+  if (style.custom && !text(body.notes) && !photo) {
+    return badRequest(res, ['For "Others", describe the hairstyle you want in the notes or upload a reference photo']);
+  }
+
   const start = hourOf(body.time);
   const now = nowPH();
   if (start < 9 || start + style.duration > CLOSE) {
