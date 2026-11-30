@@ -589,6 +589,48 @@ td.actions { white-space: nowrap; }
 #styleBox.editing h2 { color: var(--accent-2); }
 input:disabled { opacity: 0.5; cursor: not-allowed; }
 
+/* ---------- Hairstyle photo upload ---------- */
+.photo-field { display: flex; flex-direction: column; gap: 6px; }
+.field-label { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.photo-row { display: flex; gap: 14px; align-items: stretch; }
+.photo-preview {
+  flex: none;
+  width: 96px;
+  aspect-ratio: 4 / 5;
+  border-radius: 12px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  border: 1.5px dashed var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 11.5px;
+  text-align: center;
+}
+.photo-preview img { width: 100%; height: 100%; object-fit: cover; object-position: center 22%; animation: pop 0.4s var(--ease) both; }
+.photo-inputs { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.upload-btn {
+  position: relative;
+  flex: none;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--accent-dark);
+  background: var(--accent-light);
+  border: 1.5px solid rgba(217, 128, 95, 0.45);
+  cursor: pointer;
+  transition: transform 0.25s var(--ease), background 0.25s, border-color 0.25s;
+}
+.upload-btn:hover { background: #3d2b27; border-color: var(--accent-2); transform: translateY(-1px); }
+.upload-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+.upload-btn:focus-within { outline: 3px solid rgba(217, 128, 95, 0.4); outline-offset: 2px; }
+#clearUpload { align-self: flex-start; }
+
 /* ---------- History ---------- */
 .history-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 12px 20px; margin: 6px 0 16px; }
 .history-tabs { margin: 0; }

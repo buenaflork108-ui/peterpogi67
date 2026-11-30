@@ -89,13 +89,19 @@ router.get('/hairstyles/:id', wrap(async (req, res) => {
 // Checks a hairstyle form. "existing" is the hairstyle being edited (undefined when adding).
 // Photos can be an https:// link or one of the site's own images (/img/...). The "Others" choice
 // has no fixed price and no photo, so those two fields are not required for it.
+const UPLOAD = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/;
+const MAX_UPLOAD_LENGTH = 700000; // about 500 KB of image, well under the 1 MB database record limit
+const uploadedId = (photo) => ((photo || '').match(/^\/api\/images\/([a-f0-9]{24})$/) || [])[1];
+
 function checkHairstyle(body, existing) {
   const errors = [];
   const custom = Boolean(existing && existing.custom);
   const name = text(body.name);
   const price = Number(body.price);
   const duration = Number(body.duration);
-  const photo = text(body.photo);
+  const upload = text(body.photoUpload);
+  // An uploaded photo replaces the link field.
+  const photo = upload ? '' : text(body.photo);
 
   if (!name) errors.push('Name is required');
   else if (name.length > 50) errors.push('Name is too long (max 50 characters)');
@@ -106,9 +112,12 @@ function checkHairstyle(body, existing) {
   }
   if (isBlank(body.duration)) errors.push('Duration is required');
   else if (!Number.isInteger(duration) || duration < 1 || duration > 4) errors.push('Duration must be 1 to 4 hours');
-  if (!photo) {
-    if (!custom) errors.push('Photo URL is required');
-  } else if (!/^https:\/\/\S+$/.test(photo) && !/^\/img\/[\w.-]+$/.test(photo)) {
+  if (upload) {
+    if (upload.length > MAX_UPLOAD_LENGTH) errors.push('Uploaded photo is too large');
+    else if (!UPLOAD.test(upload)) errors.push('Uploaded photo must be a JPG, PNG or WEBP image');
+  } else if (!photo) {
+    if (!custom) errors.push('Add a photo: upload one or paste a photo link');
+  } else if (!/^https:\/\/\S+$/.test(photo) && !/^\/img\/[\w.-]+$/.test(photo) && !uploadedId(photo)) {
     errors.push('Photo URL must start with https://');
   }
 
@@ -121,15 +130,30 @@ function checkHairstyle(body, existing) {
     description: text(body.description).slice(0, 120),
     credit: text(body.credit).slice(0, 80),
   };
-  return { errors, data };
+  return { errors, data, upload };
 }
 
+// Saves an uploaded photo (already checked) and returns its address on this site.
+async function storeUpload(upload) {
+  const [, type, base64] = upload.match(UPLOAD);
+  return `/api/images/${await db.saveImage('image/' + type, base64)}`;
+}
+
+router.get('/images/:id', wrap(async (req, res) => {
+  const image = await db.getImage(req.params.id);
+  if (!image) return res.status(404).json({ error: 'Image not found' });
+  // Each upload gets a new address, so browsers can keep it cached.
+  res.set('Cache-Control', 'public, max-age=31536000, immutable');
+  res.type(image.type).send(Buffer.from(image.data, 'base64'));
+}));
+
 router.post('/hairstyles', requirePin, wrap(async (req, res) => {
-  const { errors, data } = checkHairstyle(req.body || {});
+  const { errors, data, upload } = checkHairstyle(req.body || {});
   if (errors.length) return badRequest(res, errors);
   if (await db.findHairstyleByName(data.name)) {
     return res.status(409).json({ error: `${data.name} is already on the list` });
   }
+  if (upload) data.photo = await storeUpload(upload);
   const saved = await db.addHairstyle(data);
   res.status(201).json({ data: saved });
 }));
@@ -138,13 +162,18 @@ router.post('/hairstyles', requirePin, wrap(async (req, res) => {
 router.put('/hairstyles/:id', requirePin, wrap(async (req, res) => {
   const existing = await db.getHairstyle(req.params.id);
   if (!existing) return res.status(404).json({ error: 'Hairstyle not found' });
-  const { errors, data } = checkHairstyle(req.body || {}, existing);
+  const { errors, data, upload } = checkHairstyle(req.body || {}, existing);
   if (errors.length) return badRequest(res, errors);
   const sameName = await db.findHairstyleByName(data.name);
   if (sameName && sameName.id !== existing.id) {
     return res.status(409).json({ error: `${data.name} is already on the list` });
   }
+  const oldPhoto = existing.photo; // read before updating
+  if (upload) data.photo = await storeUpload(upload);
   const saved = await db.updateHairstyle(existing.id, data);
+  // Remove the old uploaded photo if it was replaced.
+  const oldId = uploadedId(oldPhoto);
+  if (oldId && oldPhoto !== saved.photo) await db.deleteImage(oldId);
   res.status(200).json({ data: saved });
 }));
 

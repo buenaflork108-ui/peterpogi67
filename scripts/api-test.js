@@ -206,6 +206,33 @@ function nextSunday() {
   await check('delete again', 'DELETE', `/api/hairstyles/${added.data.id}`, undefined, 404, null, staff);
   await check('booked hairstyle can be edited, booking keeps old name', 'GET', `/api/bookings/${created.data.id}`, undefined, 200,
     (j) => j.data.hairstyle === style.name, staff);
+  // ---------- Uploaded hairstyle photos ----------
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  const upName = 'Upload Style ' + Date.now();
+  const up = await check('add hairstyle with uploaded photo', 'POST', '/api/hairstyles',
+    { name: upName, category: 'Others', price: 300, duration: 1, photoUpload: png }, 201,
+    (j) => /^\/api\/images\/[a-f0-9]{24}$/.test(j.data.photo), staff);
+  const firstPhoto = up.data.photo;
+  const img = await fetch(BASE + firstPhoto);
+  const imgOk = img.status === 200 && img.headers.get('content-type') === 'image/png' && (await img.arrayBuffer()).byteLength > 0;
+  imgOk ? passed++ : failed++;
+  console.log(`${imgOk ? 'PASS' : 'FAIL'}  ${img.status}  GET ${firstPhoto}  - uploaded photo is served as an image`);
+  await check('no photo and no upload', 'POST', '/api/hairstyles',
+    { name: upName + ' x', category: 'Others', price: 300, duration: 1 }, 400,
+    (j) => j.error.startsWith('Add a photo'), staff);
+  await check('upload that is not an image', 'POST', '/api/hairstyles',
+    { name: upName + ' y', category: 'Others', price: 300, duration: 1, photoUpload: 'data:text/html;base64,PGI+' }, 400,
+    (j) => j.error.includes('JPG, PNG or WEBP'), staff);
+  const replaced = await check('replace photo by uploading a new one', 'PUT', `/api/hairstyles/${up.data.id}`,
+    { name: upName, category: 'Others', price: 300, duration: 1, photoUpload: png }, 200,
+    (j) => j.data.photo !== firstPhoto && j.data.photo.startsWith('/api/images/'), staff);
+  await check('old uploaded photo removed', 'GET', firstPhoto, undefined, 404);
+  await check('keep uploaded photo on edit', 'PUT', `/api/hairstyles/${up.data.id}`,
+    { name: upName, category: 'Others', price: 350, duration: 1, photo: replaced.data.photo }, 200,
+    (j) => j.data.photo === replaced.data.photo && j.data.price === 350, staff);
+  await check('unknown image', 'GET', '/api/images/000000000000000000000000', undefined, 404);
+  await check('delete uploaded test style', 'DELETE', `/api/hairstyles/${up.data.id}`, undefined, 200, null, staff);
+
   await check('invalid hairstyle', 'POST', '/api/hairstyles', { name: '', price: -1 }, 400,
     (j) => j.errors.length === 5, staff);
   await check('invalid JSON', 'POST', '/api/bookings', '{"customer":', 400);

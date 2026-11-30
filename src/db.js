@@ -10,7 +10,7 @@ const { DEFAULT_STYLISTS } = require('./schedule');
 // Without one, data is kept in memory so the app can still be run locally.
 let firestore = null;
 let projectId = null;
-const mem = { hairstyles: [], bookings: [], stylists: [], notifications: [], requests: {} };
+const mem = { hairstyles: [], bookings: [], stylists: [], notifications: [], requests: {}, images: {} };
 
 // Statuses that end an appointment. Bookings with these move from Active Appointments to Appointment History.
 const FINAL_STATUSES = ['done', 'cancelled', 'no-show'];
@@ -125,6 +125,33 @@ async function deleteHairstyle(id) {
   if (firestore) await firestore.collection('hairstyles').doc(id).update(update);
   else Object.assign(mem.hairstyles.find((h) => h.id === id), update);
   return { ...current, ...update };
+}
+
+// ---------- Uploaded hairstyle photos ----------
+// Stored as their own documents ("images" collection) so the hairstyle list stays small.
+// Each is served at /api/images/<id>.
+
+async function saveImage(type, base64) {
+  const id = crypto.randomBytes(12).toString('hex');
+  const item = { type, data: base64, createdAt: new Date().toISOString() };
+  if (firestore) await firestore.collection('images').doc(id).set(item);
+  else mem.images[id] = item;
+  return id;
+}
+
+async function getImage(id) {
+  if (!/^[a-f0-9]{24}$/.test(id)) return null;
+  if (firestore) {
+    const doc = await firestore.collection('images').doc(id).get();
+    return doc.exists ? doc.data() : null;
+  }
+  return mem.images[id] || null;
+}
+
+async function deleteImage(id) {
+  if (!/^[a-f0-9]{24}$/.test(id)) return;
+  if (firestore) await firestore.collection('images').doc(id).delete();
+  else delete mem.images[id];
 }
 
 async function addHairstyle(data) {
@@ -398,6 +425,7 @@ async function removeStylist(id) {
 }
 
 module.exports = {
+  saveImage, getImage, deleteImage,
   updateHairstyle, deleteHairstyle,
   FINAL_STATUSES, getActiveBookings, getHistoryBookings,
   getNotifications, unreadStylistCounts, markNotificationsRead, markNotificationIdsRead, getBookingsByMobile,

@@ -110,6 +110,41 @@ async function getHistory() {
 
 let styles = [];
 let editingId = '';
+let photoUpload = ''; // resized photo chosen with "Upload photo", sent as photoUpload
+
+// Shrinks a chosen photo to at most 800px on its longest side, as a JPEG, before upload.
+function resizePhoto(file, maxSize = 800) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxSize / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale);
+      canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(img.src);
+      resolve(canvas.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => reject(new Error("Couldn't read that image"));
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// Shows the uploaded photo, else the pasted link, else "No photo".
+function showStylePreview() {
+  const src = photoUpload || $('styleForm').photo.value.trim();
+  $('stylePreview').innerHTML = src
+    ? `<img src="${esc(src)}" alt="Hairstyle photo preview">`
+    : '<span>No photo</span>';
+  $('clearUpload').hidden = !photoUpload;
+  $('styleForm').photo.disabled = Boolean(photoUpload);
+}
+
+function clearUpload() {
+  photoUpload = '';
+  $('styleFile').value = '';
+  showStylePreview();
+}
 const pencilIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
 const trashIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
 
@@ -141,7 +176,10 @@ function setEditMode(style) {
   $('styleSubmit').textContent = style ? 'Save Changes' : 'Add Hairstyle';
   $('cancelEdit').hidden = !style;
   $('styleBox').classList.toggle('editing', Boolean(style));
-  if (!style) return form.reset();
+  if (!style) {
+    form.reset();
+    return clearUpload();
+  }
   for (const field of ['name', 'category', 'price', 'duration', 'photo', 'credit', 'description']) {
     form[field].value = style[field] === undefined || style[field] === null ? '' : style[field];
   }
@@ -149,6 +187,7 @@ function setEditMode(style) {
   form.price.disabled = Boolean(style.custom);
   if (style.custom) form.price.value = '';
   form.price.placeholder = style.custom ? 'At salon' : '';
+  clearUpload();
   $('styleBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
   form.name.focus({ preventScroll: true });
 }
@@ -392,6 +431,8 @@ $('styleForm').addEventListener('submit', async (e) => {
   const msg = $('styleMsg');
   try {
     const body = Object.fromEntries(new FormData(form));
+    if (photoUpload) body.photoUpload = photoUpload;
+    $('styleSubmit').disabled = true;
     const res = editingId
       ? await api('/api/hairstyles/' + editingId, body, 'PUT')
       : await api('/api/hairstyles', body);
@@ -403,8 +444,32 @@ $('styleForm').addEventListener('submit', async (e) => {
   } catch (err) {
     msg.className = 'msg err';
     msg.textContent = err.message;
+  } finally {
+    $('styleSubmit').disabled = false;
   }
 });
+
+$('styleFile').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  const msg = $('styleMsg');
+  if (!file) return;
+  if (file.size > 15 * 1024 * 1024) {
+    msg.className = 'msg err';
+    msg.textContent = 'Photo is too large (max 15 MB)';
+    e.target.value = '';
+    return;
+  }
+  try {
+    photoUpload = await resizePhoto(file);
+    msg.textContent = '';
+    showStylePreview();
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err.message;
+  }
+});
+$('clearUpload').addEventListener('click', clearUpload);
+$('styleForm').photo.addEventListener('input', showStylePreview);
 
 $('day').value = todayPH();
 getStatus();
