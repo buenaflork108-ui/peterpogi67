@@ -41,10 +41,13 @@ function nextSunday() {
   await check('health', 'GET', '/api/health', undefined, 200);
 
   const styles = await check('list hairstyles', 'GET', '/api/hairstyles', undefined, 200,
-    (j) => j.data.length > 0 && j.data.every((s) => s.photo));
-  const style = styles.data.find((s) => s.duration === 1);
+    (j) => j.data.length > 0 && j.data.every((s) => s.photo || s.custom));
+  const style = styles.data.find((s) => s.duration === 1 && !s.custom);
   const stylist = styles.stylists[0];
   const date = nextWorkday(7);
+  // A mobile number unique to this run, so notification counts only include this run's bookings.
+  const mobile = '0917' + String(Date.now()).slice(-7);
+  const rid = () => 'test-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 
   const slots = await check('open slots', 'GET',
     `/api/slots?date=${date}&stylist=${encodeURIComponent(stylist)}&hairstyleId=${style.id}`, undefined, 200,
@@ -53,10 +56,57 @@ function nextSunday() {
 
   const booking = {
     hairstyleId: style.id, stylist, date, time: open.time,
-    customer: 'Test Customer', mobile: '09171234567', notes: 'API test',
+    customer: 'Test Customer', mobile, notes: 'API test',
   };
-  const created = await check('create booking', 'POST', '/api/bookings', booking, 201,
-    (j) => j.data.id.startsWith('MH-') && j.data.price === style.price && !('mobile' in j.data));
+  const requestId = rid();
+  const created = await check('create booking', 'POST', '/api/bookings', { ...booking, requestId }, 201,
+    (j) => j.data.id.startsWith('MH-') && j.data.price === style.price && !('mobile' in j.data) && j.replayed === false);
+
+  // ---------- Notifications ----------
+  const me = { ref: created.data.id, mobile };
+  const barbers = await check('list barbers', 'GET', '/api/stylists', undefined, 200, (j) => j.data.length >= 1);
+  const assigned = barbers.data.find((b) => b.name === stylist);
+  const other = barbers.data.find((b) => b.name !== stylist);
+  const forBooking = (list, type) => list.filter((n) => n.bookingId === created.data.id && n.type === type);
+
+  await check('customer gets one confirmation', 'POST', '/api/my/notifications', me, 200,
+    (j) => forBooking(j.data, 'booking-confirmed').length === 1
+      && j.data[0].message.startsWith('Your appointment has been successfully booked!')
+      && j.data[0].details.ref === created.data.id && j.data[0].read === false && j.data[0].createdAt);
+  await check('assigned barber gets one notification', 'GET', `/api/notifications/stylists/${assigned.id}`, undefined, 200,
+    (j) => forBooking(j.data, 'new-appointment').length === 1
+      && forBooking(j.data, 'new-appointment')[0].message.includes('Test Customer has booked'), staff);
+  if (other) {
+    await check('other barber gets nothing', 'GET', `/api/notifications/stylists/${other.id}`, undefined, 200,
+      (j) => forBooking(j.data, 'new-appointment').length === 0, staff);
+  } else {
+    console.log('SKIP  only one barber, so the other-barber check was skipped');
+  }
+  await check('barber inbox needs PIN', 'GET', `/api/notifications/stylists/${assigned.id}`, undefined, 401);
+
+  await check('retried request returns same booking', 'POST', '/api/bookings', { ...booking, requestId }, 200,
+    (j) => j.replayed === true && j.data.id === created.data.id);
+  await check('retry made no duplicate (customer)', 'POST', '/api/my/notifications', me, 200,
+    (j) => j.data.length === 1);
+  await check('retry made no duplicate (barber)', 'GET', `/api/notifications/stylists/${assigned.id}`, undefined, 200,
+    (j) => forBooking(j.data, 'new-appointment').length === 1, staff);
+
+  await check('failed booking (slot taken)', 'POST', '/api/bookings', { ...booking, requestId: rid() }, 409);
+  await check('failed booking made no notification', 'POST', '/api/my/notifications', me, 200,
+    (j) => j.data.length === 1);
+  await check('wrong mobile cannot read notifications', 'POST', '/api/my/notifications',
+    { ref: created.data.id, mobile: '09990000000' }, 404);
+  await check('bad request id', 'POST', '/api/bookings', { ...booking, requestId: 'bad id!' }, 400);
+
+  await check('customer marks read', 'POST', '/api/my/notifications/read', me, 200, (j) => j.marked === 1);
+  await check('still there after reading (persisted)', 'POST', '/api/my/notifications', me, 200,
+    (j) => j.data.length === 1 && j.data[0].read === true && j.unread === 0);
+  await check('unread counts for barbers', 'GET', '/api/notifications/unread', undefined, 200,
+    (j) => (j.data[assigned.id] || 0) >= 1, staff);
+  await check('barber marks read', 'POST', `/api/notifications/stylists/${assigned.id}/read`, {}, 200,
+    (j) => j.marked >= 1, staff);
+  await check('barber inbox kept after reading', 'GET', `/api/notifications/stylists/${assigned.id}`, undefined, 200,
+    (j) => forBooking(j.data, 'new-appointment')[0].read === true, staff);
 
   await check('same slot again', 'POST', '/api/bookings', booking, 409);
   await check('missing fields', 'POST', '/api/bookings', {}, 400, (j) => j.errors.length >= 5);
@@ -71,14 +121,57 @@ function nextSunday() {
   await check('bookings with PIN', 'GET', `/api/bookings?date=${date}`, undefined, 200,
     (j) => j.data.some((b) => b.id === created.data.id), staff);
   await check('one booking', 'GET', `/api/bookings/${created.data.id}`, undefined, 200,
-    (j) => j.data.mobile === '09171234567', staff);
+    (j) => j.data.mobile === mobile, staff);
   await check('unknown booking', 'GET', '/api/bookings/MH-XXXXX', undefined, 404, null, staff);
-  await check('cancel booking', 'POST', `/api/bookings/${created.data.id}/status`, { status: 'cancelled' }, 200,
-    (j) => j.data.status === 'cancelled', staff);
   await check('bad status', 'POST', `/api/bookings/${created.data.id}/status`, { status: 'maybe' }, 400, null, staff);
 
+  // ---------- Active appointments and history ----------
+  const inActive = (id) => (j) => j.data.some((b) => b.id === id);
+  const notIn = (id) => (j) => !j.data.some((b) => b.id === id);
+  await check('new booking is active', 'GET', `/api/bookings?view=active&date=${date}`, undefined, 200, inActive(created.data.id), staff);
+  await check('new booking not in history', 'GET', '/api/bookings?view=history', undefined, 200, notIn(created.data.id), staff);
+
+  // Two more bookings at other times, to test each final status.
+  const free = slots.slots.filter((s) => s.available && s.time !== open.time);
+  const b2 = await check('second booking', 'POST', '/api/bookings', { ...booking, time: free[0].time, requestId: rid() }, 201);
+  const b3 = await check('third booking', 'POST', '/api/bookings', { ...booking, time: free[1].time, requestId: rid() }, 201);
+
+  for (const [b, status] of [[created, 'done'], [b2, 'cancelled'], [b3, 'no-show']]) {
+    const id = b.data.id;
+    await check(`mark ${status}`, 'POST', `/api/bookings/${id}/status`, { status }, 200,
+      (j) => j.data.status === status && j.data.statusChangedAt && j.data.statusHistory.length === 2, staff);
+    await check(`${status}: gone from active`, 'GET', `/api/bookings?view=active&date=${date}`, undefined, 200, notIn(id), staff);
+    await check(`${status}: in history (all)`, 'GET', '/api/bookings?view=history', undefined, 200, inActive(id), staff);
+    await check(`${status}: in its own filter`, 'GET', `/api/bookings?view=history&status=${status}`, undefined, 200,
+      (j) => j.data.some((x) => x.id === id) && j.data.every((x) => x.status === status), staff);
+    await check(`${status}: record kept intact`, 'GET', `/api/bookings/${id}`, undefined, 200,
+      (j) => j.data.customer === 'Test Customer' && j.data.mobile === mobile && j.data.hairstyle === style.name
+        && j.data.price === style.price && j.data.date === date && j.data.createdAt, staff);
+  }
+  for (const other of ['done', 'cancelled', 'no-show']) {
+    await check(`filter ${other} shows only ${other}`, 'GET', `/api/bookings?view=history&status=${other}`, undefined, 200,
+      (j) => j.data.every((x) => x.status === other) && j.counts[other] === j.data.length, staff);
+  }
+  const sorted = (dir) => (j) => j.data.every((x, i, arr) => i === 0
+    || dir * (`${arr[i - 1].date} ${arr[i - 1].time}`.localeCompare(`${x.date} ${x.time}`)) <= 0);
+  await check('history newest first by default', 'GET', '/api/bookings?view=history', undefined, 200, sorted(-1), staff);
+  await check('history oldest first', 'GET', '/api/bookings?view=history&sort=asc', undefined, 200, sorted(1), staff);
+  await check('bad history filter', 'GET', '/api/bookings?view=history&status=booked', undefined, 400, null, staff);
+  await check('history needs PIN', 'GET', '/api/bookings?view=history', undefined, 401);
+
+  await check('cancelled slot is free again', 'GET',
+    `/api/slots?date=${date}&stylist=${encodeURIComponent(stylist)}&hairstyleId=${style.id}`, undefined, 200,
+    (j) => j.slots.find((s) => s.time === free[0].time).available === true);
+  await check('undo: back to booked', 'POST', `/api/bookings/${b3.data.id}/status`, { status: 'booked' }, 200,
+    (j) => j.data.status === 'booked', staff);
+  await check('undo: active again', 'GET', `/api/bookings?view=active&date=${date}`, undefined, 200, inActive(b3.data.id), staff);
+  await check('original day list still works', 'GET', `/api/bookings?date=${date}`, undefined, 200,
+    (j) => [created, b2, b3].every((b) => j.data.some((x) => x.id === b.data.id)), staff);
+  await check('cancel booking', 'POST', `/api/bookings/${b3.data.id}/status`, { status: 'cancelled' }, 200,
+    (j) => j.data.status === 'cancelled', staff);
+
   await check('add hairstyle', 'POST', '/api/hairstyles', {
-    name: 'Test Style ' + Date.now(), category: 'Men', price: 180, duration: 1,
+    name: 'Test Style ' + Date.now(), category: 'Others', price: 180, duration: 1,
     photo: style.photo,
   }, 201, (j) => j.data.id, staff);
   await check('invalid hairstyle', 'POST', '/api/hairstyles', { name: '', price: -1 }, 400,

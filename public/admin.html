@@ -34,7 +34,8 @@
 
   <main class="staff" id="staff" hidden>
     <section class="box reveal" style="--i:0">
-      <h2>Appointments</h2>
+      <h2>Active Appointments</h2>
+      <p class="step-sub">Bookings waiting to be served. Marking one done, cancelled or no-show moves it to Appointment History.</p>
       <div class="filters">
         <button type="button" class="plain" id="prevDay"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg> Prev</button>
         <input type="date" id="day">
@@ -52,7 +53,34 @@
       </div>
     </section>
 
-    <section class="box reveal" style="--i:1">
+    <section class="box reveal" style="--i:1" id="historyBox">
+      <h2>Appointment History</h2>
+      <p class="step-sub">Finished appointments, kept in the database. Change a status here to fix a mistake.</p>
+      <div class="history-bar">
+        <div class="tabs history-tabs" id="historyTabs" role="tablist">
+          <button type="button" data-hstatus="" class="on">All <span class="count" data-count="all">0</span></button>
+          <button type="button" data-hstatus="done">Done <span class="count" data-count="done">0</span></button>
+          <button type="button" data-hstatus="cancelled">Cancelled <span class="count" data-count="cancelled">0</span></button>
+          <button type="button" data-hstatus="no-show">No-show <span class="count" data-count="no-show">0</span></button>
+        </div>
+        <label class="sort-pick">Sort
+          <select id="historySort">
+            <option value="desc">Newest first</option>
+            <option value="asc">Oldest first</option>
+          </select>
+        </label>
+      </div>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Time</th><th>Final status</th><th>Ref</th><th>Customer</th><th>Mobile</th><th>Hairstyle</th><th>Barber</th><th class="num">Price</th><th>Photo / Notes</th><th>Ended</th><th>Change</th></tr>
+          </thead>
+          <tbody id="historyRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="box reveal" style="--i:2">
       <h2>Barbers</h2>
       <p class="step-sub">Customers see every barber here and how free each one is.</p>
       <ul class="barber-list" id="barberList"></ul>
@@ -63,8 +91,21 @@
       <p class="msg" id="barberMsg"></p>
     </section>
 
+    <section class="box reveal" style="--i:3">
+      <h2>Barber Notifications</h2>
+      <p class="step-sub">Each barber gets a notification when a customer books them. Pick a barber to open their inbox.</p>
+      <div class="inbox-pick" id="inboxPick"></div>
+      <div class="inbox" id="inbox" hidden>
+        <div class="inbox-head">
+          <strong id="inboxName"></strong>
+          <button type="button" class="plain" id="markRead">Mark all as read</button>
+        </div>
+        <ul class="notes-list" id="inboxList"></ul>
+      </div>
+    </section>
+
     <div class="staff-bottom">
-      <section class="box reveal" style="--i:2">
+      <section class="box reveal" style="--i:4">
         <h2>Hairstyles</h2>
         <div class="scroll">
           <table>
@@ -74,7 +115,7 @@
         </div>
       </section>
 
-      <section class="box reveal" style="--i:3">
+      <section class="box reveal" style="--i:5">
         <h2>Add Hairstyle</h2>
         <form id="styleForm" novalidate>
           <label>Name <input name="name" maxlength="50"></label>

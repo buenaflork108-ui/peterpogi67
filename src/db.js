@@ -10,7 +10,10 @@ const { DEFAULT_STYLISTS } = require('./schedule');
 // Without one, data is kept in memory so the app can still be run locally.
 let firestore = null;
 let projectId = null;
-const mem = { hairstyles: [], bookings: [], stylists: [] };
+const mem = { hairstyles: [], bookings: [], stylists: [], notifications: [], requests: {} };
+
+// Statuses that end an appointment. Bookings with these move from Active Appointments to Appointment History.
+const FINAL_STATUSES = ['done', 'cancelled', 'no-show'];
 
 function loadKey() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT;
@@ -127,40 +130,169 @@ async function getBooking(id) {
 // Saves the booking only if isFree(existing bookings of that stylist on that date) returns true.
 // In Firestore this runs in a transaction so two customers can't take the same slot.
 // Returns null if the slot was taken.
-async function createBooking(data, isFree = () => true) {
-  const booking = { ...data, status: 'booked', createdAt: new Date().toISOString() };
+//
+// Options:
+//   requestId - a key the browser sends with each booking attempt. If a booking was already saved
+//               with this key (the request was retried), that booking is returned with replayed: true
+//               and nothing new is saved.
+//   notify    - function(savedBooking) returning notifications to save in the same transaction,
+//               so a notification exists only if its booking was saved, and only once.
+async function createBooking(data, isFree = () => true, { requestId, notify } = {}) {
+  const now = new Date().toISOString();
+  const booking = { ...data, status: 'booked', createdAt: now, statusHistory: [{ status: 'booked', at: now }] };
+  if (requestId) booking.requestId = requestId;
 
   if (!firestore) {
+    if (requestId && mem.requests[requestId]) {
+      return { ...mem.bookings.find((b) => b.id === mem.requests[requestId]), replayed: true };
+    }
     const existing = mem.bookings.filter((b) => b.date === data.date && b.stylist === data.stylist);
     if (!isFree(existing)) return null;
     const saved = { id: newRef(), ...booking };
     mem.bookings.push(saved);
+    if (requestId) mem.requests[requestId] = saved.id;
+    for (const n of notify ? notify(saved) : []) {
+      if (!mem.notifications.some((x) => x.id === n.id)) mem.notifications.push({ ...n, createdAt: now, read: false });
+    }
     return saved;
   }
 
   const col = firestore.collection('bookings');
   return firestore.runTransaction(async (tx) => {
+    // Reads first (Firestore requires all reads before writes in a transaction).
+    const reqRef = requestId ? firestore.collection('bookingRequests').doc(requestId) : null;
+    if (reqRef) {
+      const prior = await tx.get(reqRef);
+      if (prior.exists) {
+        const old = await tx.get(col.doc(prior.data().bookingId));
+        if (old.exists) return { ...withId(old), replayed: true };
+      }
+    }
     const snap = await tx.get(col.where('date', '==', data.date).where('stylist', '==', data.stylist));
     if (!isFree(snap.docs.map(withId))) return null;
+
     const ref = col.doc(newRef());
+    const saved = { id: ref.id, ...booking };
     tx.create(ref, booking);
-    return { id: ref.id, ...booking };
+    if (reqRef) tx.set(reqRef, { bookingId: ref.id, createdAt: now });
+    // Notification ids are built from the booking id, so the same notification can't be saved twice.
+    for (const n of notify ? notify(saved) : []) {
+      const { id, ...fields } = n;
+      tx.create(firestore.collection('notifications').doc(id), { ...fields, createdAt: now, read: false });
+    }
+    return saved;
   });
 }
 
+// Active appointments: still "booked". Optional date filter.
+async function getActiveBookings({ date } = {}) {
+  let list;
+  if (firestore) {
+    let query = firestore.collection('bookings').where('status', '==', 'booked');
+    if (date) query = query.where('date', '==', date);
+    list = (await query.get()).docs.map(withId);
+  } else {
+    list = mem.bookings.filter((b) => b.status === 'booked' && (!date || b.date === date));
+  }
+  return list.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+}
+
+// Appointment history: bookings with a final status, read from the database.
+// status: 'done' | 'cancelled' | 'no-show' | undefined (all). sort: 'desc' (newest first) or 'asc'.
+async function getHistoryBookings({ status, sort = 'desc' } = {}) {
+  const statuses = status ? [status] : FINAL_STATUSES;
+  let list;
+  if (firestore) {
+    const snap = await firestore.collection('bookings').where('status', 'in', statuses).get();
+    list = snap.docs.map(withId);
+  } else {
+    list = mem.bookings.filter((b) => statuses.includes(b.status));
+  }
+  const dir = sort === 'asc' ? 1 : -1;
+  return list.sort((a, b) => dir * (a.date.localeCompare(b.date) || a.time.localeCompare(b.time)));
+}
+
+// Changes a booking's status. The record is never deleted; the change is added to statusHistory
+// and statusChangedAt is set, so history keeps when the appointment ended.
 async function setStatus(id, value) {
   if (!validId(id)) return null;
+  const now = new Date().toISOString();
   if (firestore) {
     const ref = firestore.collection('bookings').doc(id);
-    if (!(await ref.get()).exists) return null;
-    await ref.update({ status: value, updatedAt: new Date().toISOString() });
-    return withId(await ref.get());
+    return firestore.runTransaction(async (tx) => {
+      const doc = await tx.get(ref);
+      if (!doc.exists) return null;
+      const current = doc.data();
+      if (current.status === value) return withId(doc);
+      const statusHistory = [...(current.statusHistory || [{ status: current.status, at: current.createdAt }]), { status: value, at: now }];
+      const changes = { status: value, updatedAt: now, statusChangedAt: now, statusHistory };
+      tx.update(ref, changes);
+      return { id, ...current, ...changes };
+    });
   }
   const booking = mem.bookings.find((b) => b.id === id);
   if (!booking) return null;
+  if (booking.status === value) return booking;
+  booking.statusHistory = [...(booking.statusHistory || [{ status: booking.status, at: booking.createdAt }]), { status: value, at: now }];
   booking.status = value;
-  booking.updatedAt = new Date().toISOString();
+  booking.updatedAt = now;
+  booking.statusChangedAt = now;
   return booking;
+}
+
+// ---------- Notifications ----------
+// Each notification: { recipientType: 'stylist' | 'customer', recipientId, bookingId, type, title, message, details, createdAt, read }
+// recipientId is the barber's id for barbers, and the customer's mobile number for customers.
+
+async function getNotifications(recipientType, recipientId) {
+  let list;
+  if (firestore) {
+    const snap = await firestore.collection('notifications')
+      .where('recipientType', '==', recipientType).where('recipientId', '==', recipientId).get();
+    list = snap.docs.map(withId);
+  } else {
+    list = mem.notifications.filter((n) => n.recipientType === recipientType && n.recipientId === recipientId);
+  }
+  return list.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+// Unread counts per barber id.
+async function unreadStylistCounts() {
+  let list;
+  if (firestore) {
+    const snap = await firestore.collection('notifications')
+      .where('recipientType', '==', 'stylist').where('read', '==', false).get();
+    list = snap.docs.map((doc) => doc.data());
+  } else {
+    list = mem.notifications.filter((n) => n.recipientType === 'stylist' && !n.read);
+  }
+  const counts = {};
+  for (const n of list) counts[n.recipientId] = (counts[n.recipientId] || 0) + 1;
+  return counts;
+}
+
+async function markNotificationsRead(recipientType, recipientId) {
+  const now = new Date().toISOString();
+  if (firestore) {
+    const snap = await firestore.collection('notifications')
+      .where('recipientType', '==', recipientType).where('recipientId', '==', recipientId).get();
+    const unread = snap.docs.filter((doc) => !doc.data().read);
+    for (let i = 0; i < unread.length; i += 400) {
+      const batch = firestore.batch();
+      unread.slice(i, i + 400).forEach((doc) => batch.update(doc.ref, { read: true, readAt: now }));
+      await batch.commit();
+    }
+    return unread.length;
+  }
+  let count = 0;
+  for (const n of mem.notifications) {
+    if (n.recipientType === recipientType && n.recipientId === recipientId && !n.read) {
+      n.read = true;
+      n.readAt = now;
+      count++;
+    }
+  }
+  return count;
 }
 
 // ---------- Barbers (stored in the "stylists" collection) ----------
@@ -204,6 +336,8 @@ async function removeStylist(id) {
 }
 
 module.exports = {
+  FINAL_STATUSES, getActiveBookings, getHistoryBookings,
+  getNotifications, unreadStylistCounts, markNotificationsRead,
   getStylists, addStylist, removeStylist,
   connect, status, getHairstyles, getHairstyle, findHairstyleByName, addHairstyle,
   getBookings, getBooking, createBooking, setStatus,

@@ -1,6 +1,6 @@
 const express = require('express');
 const db = require('./db');
-const { checkDate, isFree, slotsFor, hourOf, CLOSE, nowPH } = require('./schedule');
+const { checkDate, isFree, slotsFor, hourOf, label, CLOSE, nowPH } = require('./schedule');
 
 const router = express.Router();
 const CATEGORIES = ['K-Pop', 'Others'];
@@ -12,6 +12,49 @@ const text = (v) => (typeof v === 'string' ? v.trim() : '');
 
 function badRequest(res, errors) {
   return res.status(400).json({ error: errors[0], errors });
+}
+
+const normalizeMobile = (v) => text(v).replace(/[\s-]/g, '');
+const validMobile = (m) => /^(09|\+639)\d{9}$/.test(m);
+const REQUEST_ID = /^[A-Za-z0-9-]{8,64}$/;
+
+// "2026-12-02" -> "Wed, Dec 2, 2026"
+function prettyDate(date) {
+  return new Date(date + 'T00:00:00Z').toLocaleDateString('en-PH', {
+    weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+  });
+}
+
+// The two notifications for a new booking: one for the assigned barber, one for the customer.
+// Ids come from the booking reference, so each can only ever be saved once.
+function bookingNotifications(b, stylistId) {
+  const when = { date: prettyDate(b.date), time: label(b.time) };
+  const details = {
+    ref: b.id, customer: b.customer, stylist: b.stylist, service: b.hairstyle,
+    date: b.date, time: b.time, prettyDate: when.date, prettyTime: when.time,
+  };
+  return [
+    {
+      id: `${b.id}-stylist`,
+      recipientType: 'stylist',
+      recipientId: stylistId,
+      bookingId: b.id,
+      type: 'new-appointment',
+      title: 'New appointment',
+      message: `You have received a new appointment! ${b.customer} has booked ${b.hairstyle} on ${when.date} at ${when.time}.`,
+      details,
+    },
+    {
+      id: `${b.id}-customer`,
+      recipientType: 'customer',
+      recipientId: b.mobile,
+      bookingId: b.id,
+      type: 'booking-confirmed',
+      title: 'Appointment booked',
+      message: `Your appointment has been successfully booked! Your appointment with ${b.stylist} is scheduled for ${when.date} at ${when.time}.`,
+      details,
+    },
+  ];
 }
 
 const stylistNames = async () => (await db.getStylists()).map((s) => s.name);
@@ -149,8 +192,10 @@ router.post('/bookings', wrap(async (req, res) => {
   const body = req.body || {};
   const errors = [];
   const customer = text(body.customer);
-  const mobile = text(body.mobile).replace(/[\s-]/g, '');
+  const mobile = normalizeMobile(body.mobile);
   const photo = text(body.photo);
+  const requestId = text(body.requestId);
+  if (requestId && !REQUEST_ID.test(requestId)) return badRequest(res, ['Invalid request id']);
 
   if (isBlank(body.hairstyleId)) errors.push('Choose a hairstyle');
   if (!(await stylistNames()).includes(body.stylist)) errors.push('Pick a barber');
@@ -160,13 +205,15 @@ router.post('/bookings', wrap(async (req, res) => {
   if (!customer) errors.push('Name is required');
   else if (customer.length > 60) errors.push('Name is too long (max 60 characters)');
   if (!mobile) errors.push('Mobile number is required');
-  else if (!/^(09|\+639)\d{9}$/.test(mobile)) errors.push('Mobile number should look like 09171234567');
+  else if (!validMobile(mobile)) errors.push('Mobile number should look like 09171234567');
   if (photo && !/^data:image\/(jpeg|png|webp);base64,/.test(photo)) errors.push('Reference photo must be a JPG, PNG or WEBP image');
   else if (photo.length > MAX_PHOTO_LENGTH) errors.push('Reference photo is too large');
   if (errors.length) return badRequest(res, errors);
 
   const style = await db.getHairstyle(String(body.hairstyleId));
   if (!style) return res.status(404).json({ error: 'Hairstyle not found' });
+  const stylist = (await db.getStylists()).find((s) => s.name === body.stylist);
+  if (!stylist) return badRequest(res, ['Pick a barber']);
 
   if (style.custom && !text(body.notes) && !photo) {
     return badRequest(res, ['For "Others", describe the hairstyle you want in the notes or upload a reference photo']);
@@ -193,17 +240,49 @@ router.post('/bookings', wrap(async (req, res) => {
     duration: style.duration,
     notes: text(body.notes).slice(0, 300),
     photo,
-  }, (existing) => isFree(existing, body.time, style.duration));
+  }, (existing) => isFree(existing, body.time, style.duration), {
+    requestId: requestId || undefined,
+    notify: (saved) => bookingNotifications(saved, stylist.id),
+  });
 
   if (!booking) {
     return res.status(409).json({ error: `${body.stylist} is already booked at that time. Pick another slot.` });
   }
-  res.status(201).json({ data: publicBooking(booking) });
+  // A retried request gets the booking it already made, with 200 instead of 201.
+  res.status(booking.replayed ? 200 : 201).json({ data: publicBooking(booking), replayed: Boolean(booking.replayed) });
 }));
 
+const withoutPhoto = ({ photo, ...b }) => ({ ...b, hasPhoto: Boolean(photo) });
+
+// view=active  -> only bookings still "booked" (optionally for one date)
+// view=history -> done / cancelled / no-show bookings; status= filters one of them, sort=asc|desc (default desc)
+// no view      -> every booking for the date (original behavior)
 router.get('/bookings', requirePin, wrap(async (req, res) => {
-  const { date } = req.query;
+  const { date, view, status, sort } = req.query;
   if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return badRequest(res, ['Date must be in YYYY-MM-DD format']);
+
+  if (view === 'history') {
+    if (status && !db.FINAL_STATUSES.includes(status)) return badRequest(res, [`Status must be one of: ${db.FINAL_STATUSES.join(', ')}`]);
+    if (sort && !['asc', 'desc'].includes(sort)) return badRequest(res, ['Sort must be asc or desc']);
+    const [list, all] = await Promise.all([
+      db.getHistoryBookings({ status, sort }),
+      status ? db.getHistoryBookings({}) : null,
+    ]);
+    const source = all || list;
+    const counts = { all: source.length };
+    for (const s of db.FINAL_STATUSES) counts[s] = source.filter((b) => b.status === s).length;
+    return res.status(200).json({ count: list.length, counts, data: list.map(withoutPhoto) });
+  }
+  if (view === 'active') {
+    const list = await db.getActiveBookings({ date });
+    return res.status(200).json({
+      count: list.length,
+      summary: { active: list.length, expected: list.reduce((sum, b) => sum + (b.price || 0), 0) },
+      data: list.map(withoutPhoto),
+    });
+  }
+  if (view) return badRequest(res, ['View must be active or history']);
+
   const list = await db.getBookings({ date });
   const data = list.map(({ photo, ...b }) => ({ ...b, hasPhoto: Boolean(photo) }));
   const active = data.filter((b) => b.status !== 'cancelled');
@@ -227,6 +306,57 @@ router.post('/bookings/:id/status', requirePin, wrap(async (req, res) => {
   if (!booking) return res.status(404).json({ error: 'Booking not found' });
   const { photo, ...rest } = booking;
   res.status(200).json({ data: { ...rest, hasPhoto: Boolean(photo) } });
+}));
+
+// ---------- Notifications ----------
+
+// Barbers: staff open a barber's inbox on the staff page (behind the staff PIN).
+router.get('/notifications/unread', requirePin, wrap(async (_req, res) => {
+  res.status(200).json({ data: await db.unreadStylistCounts() });
+}));
+
+router.get('/notifications/stylists/:id', requirePin, wrap(async (req, res) => {
+  const stylist = (await db.getStylists()).find((s) => s.id === req.params.id);
+  if (!stylist) return res.status(404).json({ error: 'Barber not found' });
+  const data = await db.getNotifications('stylist', stylist.id);
+  res.status(200).json({ stylist: stylist.name, unread: data.filter((n) => !n.read).length, data });
+}));
+
+router.post('/notifications/stylists/:id/read', requirePin, wrap(async (req, res) => {
+  const stylist = (await db.getStylists()).find((s) => s.id === req.params.id);
+  if (!stylist) return res.status(404).json({ error: 'Barber not found' });
+  res.status(200).json({ marked: await db.markNotificationsRead('stylist', stylist.id) });
+}));
+
+// Customers have no account, so they prove ownership with a booking reference plus the mobile
+// number used for that booking. They then see every notification sent to that mobile number.
+async function customerFromBody(req, res) {
+  const body = req.body || {};
+  const ref = text(body.ref).toUpperCase();
+  const mobile = normalizeMobile(body.mobile);
+  if (!ref || !validMobile(mobile)) {
+    badRequest(res, ['Enter your booking reference and the mobile number you booked with']);
+    return null;
+  }
+  const booking = await db.getBooking(ref);
+  if (!booking || booking.mobile !== mobile) {
+    res.status(404).json({ error: 'No booking found with that reference and mobile number' });
+    return null;
+  }
+  return mobile;
+}
+
+router.post('/my/notifications', wrap(async (req, res) => {
+  const mobile = await customerFromBody(req, res);
+  if (!mobile) return;
+  const data = await db.getNotifications('customer', mobile);
+  res.status(200).json({ unread: data.filter((n) => !n.read).length, data });
+}));
+
+router.post('/my/notifications/read', wrap(async (req, res) => {
+  const mobile = await customerFromBody(req, res);
+  if (!mobile) return;
+  res.status(200).json({ marked: await db.markNotificationsRead('customer', mobile) });
 }));
 
 module.exports = router;

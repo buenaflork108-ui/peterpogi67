@@ -1,5 +1,19 @@
 const $ = (id) => document.getElementById(id);
-const state = { styles: [], category: '', styleId: '', stylist: '', time: '', photo: '' };
+const state = { styles: [], category: '', styleId: '', stylist: '', time: '', photo: '', requestId: newRequestId() };
+
+// One id per booking attempt. If the same request is sent twice (double click, retry after a
+// network error), the server sees the same id and returns the first booking instead of a new one.
+function newRequestId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'r-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
+}
+
+// The customer's booking reference and mobile, kept only in this browser so their
+// notifications can be shown again after a refresh. Never required.
+const ME_KEY = 'cooltoCustomer';
+const loadMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || null; } catch { return null; } };
+const saveMe = (me) => { try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch { /* storage blocked */ } };
+const forgetMe = () => { try { localStorage.removeItem(ME_KEY); } catch { /* storage blocked */ } };
 
 const peso = (n) => '₱' + Number(n).toLocaleString('en-PH');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -279,8 +293,18 @@ $('bookBtn').addEventListener('click', async () => {
       mobile: form.mobile.value,
       notes: form.notes.value,
       photo: state.photo,
+      requestId: state.requestId,
     });
+    state.requestId = newRequestId();
+    const me = { ref: res.data.id, mobile: form.mobile.value.trim() };
+    saveMe(me);
     showConfirmation(res.data);
+    try {
+      const notes = await fetchMyNotes(me);
+      const confirmation = notes.data.find((n) => n.bookingId === res.data.id && n.type === 'booking-confirmed');
+      if (confirmation) showToast(confirmation.title, confirmation.message);
+      setBell(notes.unread);
+    } catch { /* the booking is saved; the notification can still be opened from the bell */ }
   } catch (err) {
     showError(err.message);
     if (err.message.includes('already booked')) getBarbers();
@@ -292,6 +316,100 @@ $('bookBtn').addEventListener('click', async () => {
     msg.className = 'msg err';
     msg.textContent = text;
   }
+});
+
+// ---------- Customer notifications ----------
+
+async function fetchMyNotes(me) {
+  return api('/api/my/notifications', { ref: me.ref, mobile: me.mobile });
+}
+
+function setBell(unread) {
+  $('bellCount').hidden = !unread;
+  $('bellCount').textContent = unread;
+  $('bellBtn').classList.toggle('has-new', unread > 0);
+}
+
+async function refreshBell() {
+  const me = loadMe();
+  if (!me) return setBell(0);
+  try {
+    const res = await fetchMyNotes(me);
+    setBell(res.unread);
+  } catch {
+    setBell(0);
+  }
+}
+
+function showToast(title, message) {
+  $('toastTitle').textContent = title;
+  $('toastMsg').textContent = message;
+  $('toast').hidden = false;
+  $('toast').classList.remove('out');
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => {
+    $('toast').classList.add('out');
+    setTimeout(() => { $('toast').hidden = true; }, 400);
+  }, 7000);
+}
+
+function renderMyNotes(list) {
+  $('myNotesList').innerHTML = list.length
+    ? list.map((n, i) => `
+      <li class="note-item ${n.read ? '' : 'unread'}" style="--i:${Math.min(i, 12)}">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <p class="note-msg">${esc(n.message)}</p>
+          <p class="note-meta">Ref ${esc(n.details.ref)} · ${esc(n.details.service)} with ${esc(n.details.stylist)} · ${new Date(n.createdAt).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</p>
+        </div>
+      </li>`).join('')
+    : '<li class="muted note-empty">No notifications yet</li>';
+}
+
+async function openMyNotes() {
+  const me = loadMe();
+  $('lookupMsg').textContent = '';
+  if (!me) {
+    $('lookupForm').hidden = false;
+    $('myNotes').hidden = true;
+  } else {
+    try {
+      const res = await fetchMyNotes(me);
+      renderMyNotes(res.data);
+      $('lookupForm').hidden = true;
+      $('myNotes').hidden = false;
+      if (res.unread) {
+        await api('/api/my/notifications/read', { ref: me.ref, mobile: me.mobile });
+        setBell(0);
+      }
+    } catch (err) {
+      forgetMe();
+      $('lookupForm').hidden = false;
+      $('myNotes').hidden = true;
+      $('lookupMsg').className = 'msg err';
+      $('lookupMsg').textContent = err.message;
+    }
+  }
+  if (!$('notesDialog').open) $('notesDialog').showModal();
+}
+
+$('bellBtn').addEventListener('click', openMyNotes);
+$('lookupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const me = { ref: e.target.ref.value.trim().toUpperCase(), mobile: e.target.mobile.value.trim() };
+  try {
+    await fetchMyNotes(me);
+    saveMe(me);
+    await openMyNotes();
+  } catch (err) {
+    $('lookupMsg').className = 'msg err';
+    $('lookupMsg').textContent = err.message;
+  }
+});
+$('forgetMe').addEventListener('click', () => {
+  forgetMe();
+  setBell(0);
+  openMyNotes();
 });
 
 function showConfirmation(b) {
@@ -315,6 +433,7 @@ function showConfirmation(b) {
 
 $('date').min = todayPH();
 $('date').value = todayPH();
+refreshBell();
 getHairstyles().then(getBarbers).catch((err) => {
   $('styles').innerHTML = `<p class="msg err">Could not load hairstyles: ${esc(err.message)}</p>`;
 });

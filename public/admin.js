@@ -1,6 +1,11 @@
 const $ = (id) => document.getElementById(id);
 const STATUSES = ['booked', 'done', 'cancelled', 'no-show'];
+const FINAL = ['done', 'cancelled', 'no-show'];
+const STATUS_LABEL = { booked: 'Booked', done: 'Done', cancelled: 'Cancelled', 'no-show': 'No-show' };
 let pin = '';
+const history = { status: '', sort: 'desc' };
+const inbox = { id: '', name: '' };
+let pollTimer = null;
 
 const peso = (n) => '₱' + Number(n).toLocaleString('en-PH');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -43,14 +48,28 @@ function showPinForm(error = '') {
   $('pin').focus();
 }
 
+const statusSelect = (b) => `
+  <select data-status="${esc(b.id)}" aria-label="Status for ${esc(b.id)}">
+    ${STATUSES.map((s) => `<option value="${s}" ${s === b.status ? 'selected' : ''}>${STATUS_LABEL[s]}</option>`).join('')}
+  </select>`;
+
+const photoNotes = (b) => `
+  ${b.hasPhoto ? `<button type="button" class="plain" data-photo="${esc(b.id)}">View photo</button>` : ''}
+  ${b.notes ? `<span class="note">${esc(b.notes)}</span>` : ''}
+  ${!b.hasPhoto && !b.notes ? '<span class="muted">-</span>' : ''}`;
+
+const shortDate = (date) => new Date(date + 'T00:00:00Z').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const stamp = (iso) => (iso ? new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '-');
+
+// Active appointments: only bookings still "booked" for the chosen day.
 async function getBookings() {
   const day = $('day').value;
-  const res = await api('/api/bookings?date=' + day);
-  $('daySummary').textContent = `${res.summary.active} appointment(s), expected ${peso(res.summary.expected)} (excluding cancelled)`;
+  const res = await api('/api/bookings?view=active&date=' + day);
+  $('daySummary').textContent = `${res.summary.active} active appointment(s), expected ${peso(res.summary.expected)}`;
 
   $('bookingRows').innerHTML = res.data.length
     ? res.data.map((b, i) => `
-      <tr class="${b.status === 'cancelled' ? 'cancelled' : ''}" style="--i:${i}">
+      <tr style="--i:${i}" data-row="${esc(b.id)}">
         <td>${timeRange(b.time, b.duration)}</td>
         <td>${esc(b.id)}</td>
         <td>${esc(b.customer)}</td>
@@ -58,18 +77,35 @@ async function getBookings() {
         <td>${esc(b.hairstyle)}</td>
         <td>${esc(b.stylist)}</td>
         <td class="num">${b.price ? peso(b.price) : 'At salon'}</td>
-        <td>
-          ${b.hasPhoto ? `<button type="button" class="plain" data-photo="${esc(b.id)}">View photo</button>` : ''}
-          ${b.notes ? `<span class="note">${esc(b.notes)}</span>` : ''}
-          ${!b.hasPhoto && !b.notes ? '<span class="muted">-</span>' : ''}
-        </td>
-        <td>
-          <select data-status="${esc(b.id)}">
-            ${STATUSES.map((s) => `<option ${s === b.status ? 'selected' : ''}>${s}</option>`).join('')}
-          </select>
-        </td>
+        <td>${photoNotes(b)}</td>
+        <td>${statusSelect(b)}</td>
       </tr>`).join('')
-    : '<tr><td colspan="9" class="muted">No appointments on this day</td></tr>';
+    : '<tr><td colspan="9" class="muted">No active appointments on this day</td></tr>';
+}
+
+// Appointment history from the database, filtered by final status and sorted by appointment date.
+async function getHistory() {
+  const params = new URLSearchParams({ view: 'history', sort: history.sort });
+  if (history.status) params.set('status', history.status);
+  const res = await api('/api/bookings?' + params);
+  for (const el of $('historyTabs').querySelectorAll('[data-count]')) el.textContent = res.counts[el.dataset.count] || 0;
+  $('historyRows').innerHTML = res.data.length
+    ? res.data.map((b, i) => `
+      <tr style="--i:${Math.min(i, 20)}">
+        <td>${shortDate(b.date)}</td>
+        <td>${timeRange(b.time, b.duration)}</td>
+        <td><span class="status-badge ${esc(b.status)}">${STATUS_LABEL[b.status] || esc(b.status)}</span></td>
+        <td>${esc(b.id)}</td>
+        <td>${esc(b.customer)}</td>
+        <td>${esc(b.mobile)}</td>
+        <td>${esc(b.hairstyle)}</td>
+        <td>${esc(b.stylist)}</td>
+        <td class="num">${b.price ? peso(b.price) : 'At salon'}</td>
+        <td>${photoNotes(b)}</td>
+        <td class="muted">${stamp(b.statusChangedAt || b.updatedAt)}</td>
+        <td>${statusSelect(b)}</td>
+      </tr>`).join('')
+    : `<tr><td colspan="12" class="muted">No ${history.status ? STATUS_LABEL[history.status].toLowerCase() + ' ' : ''}appointments yet</td></tr>`;
 }
 
 async function getHairstyles() {
@@ -100,6 +136,37 @@ async function getBarbers() {
     </li>`).join('');
 }
 
+// ---------- Barber notifications ----------
+
+async function getInboxPicker() {
+  const [barbers, unread] = await Promise.all([api('/api/stylists'), api('/api/notifications/unread')]);
+  $('inboxPick').innerHTML = barbers.data.map((b, i) => {
+    const n = unread.data[b.id] || 0;
+    return `<button type="button" class="plain inbox-btn ${b.id === inbox.id ? 'on' : ''}" data-inbox="${esc(b.id)}" data-name="${esc(b.name)}" style="--i:${i}">
+      <span class="avatar">${esc(initials(b.name))}</span>${esc(b.name)}
+      ${n ? `<span class="unread-badge" aria-label="${n} unread">${n}</span>` : ''}
+    </button>`;
+  }).join('');
+}
+
+async function openInbox() {
+  if (!inbox.id) return;
+  const res = await api('/api/notifications/stylists/' + inbox.id);
+  $('inbox').hidden = false;
+  $('inboxName').textContent = `${res.stylist}: ${res.unread} unread`;
+  $('markRead').disabled = res.unread === 0;
+  $('inboxList').innerHTML = res.data.length
+    ? res.data.map((n, i) => `
+      <li class="note-item ${n.read ? '' : 'unread'}" style="--i:${Math.min(i, 12)}">
+        <span class="dot" aria-hidden="true"></span>
+        <div>
+          <p class="note-msg">${esc(n.message)}</p>
+          <p class="note-meta">Ref ${esc(n.details.ref)} · ${esc(n.details.service)} · ${stamp(n.createdAt)}${n.read ? '' : ' · <strong>New</strong>'}</p>
+        </div>
+      </li>`).join('')
+    : '<li class="muted note-empty">No notifications yet</li>';
+}
+
 async function getStatus() {
   const h = await fetch('/api/health').then((r) => r.json()).catch(() => null);
   $('dbStatus').textContent = h
@@ -110,7 +177,15 @@ async function getStatus() {
 async function openStaff() {
   $('pinForm').hidden = true;
   $('staff').hidden = false;
-  await Promise.all([getBookings(), getHairstyles(), getBarbers()]);
+  await Promise.all([getBookings(), getHistory(), getHairstyles(), getBarbers(), getInboxPicker()]);
+  // Check for new appointments every 30 seconds while the dashboard is open.
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if ($('staff').hidden || document.hidden) return;
+    getInboxPicker().catch(() => {});
+    if (inbox.id) openInbox().catch(() => {});
+    getBookings().catch(() => {});
+  }, 30000);
 }
 
 $('pinForm').addEventListener('submit', async (e) => {
@@ -130,18 +205,56 @@ $('prevDay').addEventListener('click', () => { $('day').value = shiftDay($('day'
 $('nextDay').addEventListener('click', () => { $('day').value = shiftDay($('day').value, 1); getBookings(); });
 $('today').addEventListener('click', () => { $('day').value = todayPH(); getBookings(); });
 
-$('bookingRows').addEventListener('change', async (e) => {
+// Status changes from either table. A final status moves the row from Active to History.
+async function changeStatus(e) {
   const select = e.target.closest('select[data-status]');
   if (!select) return;
+  const row = select.closest('tr');
   try {
     await api(`/api/bookings/${select.dataset.status}/status`, { status: select.value });
-    await getBookings();
+    if (row && (FINAL.includes(select.value) !== (row.closest('tbody').id === 'historyRows'))) {
+      row.classList.add('row-out');
+      await new Promise((r) => setTimeout(r, 350));
+    }
+    await Promise.all([getBookings(), getHistory()]);
+  } catch (err) {
+    alert(err.message);
+    await Promise.all([getBookings(), getHistory()]);
+  }
+}
+$('bookingRows').addEventListener('change', changeStatus);
+$('historyRows').addEventListener('change', changeStatus);
+
+$('historyTabs').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-hstatus]');
+  if (!btn) return;
+  history.status = btn.dataset.hstatus;
+  $('historyTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+  getHistory().catch((err) => alert(err.message));
+});
+$('historySort').addEventListener('change', (e) => {
+  history.sort = e.target.value;
+  getHistory().catch((err) => alert(err.message));
+});
+
+$('inboxPick').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-inbox]');
+  if (!btn) return;
+  inbox.id = btn.dataset.inbox;
+  inbox.name = btn.dataset.name;
+  $('inboxPick').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b === btn));
+  openInbox().catch((err) => alert(err.message));
+});
+$('markRead').addEventListener('click', async () => {
+  try {
+    await api(`/api/notifications/stylists/${inbox.id}/read`, {});
+    await Promise.all([openInbox(), getInboxPicker()]);
   } catch (err) {
     alert(err.message);
   }
 });
 
-$('bookingRows').addEventListener('click', async (e) => {
+async function showPhoto(e) {
   const btn = e.target.closest('button[data-photo]');
   if (!btn) return;
   try {
@@ -152,7 +265,9 @@ $('bookingRows').addEventListener('click', async (e) => {
   } catch (err) {
     alert(err.message);
   }
-});
+}
+$('bookingRows').addEventListener('click', showPhoto);
+$('historyRows').addEventListener('click', showPhoto);
 
 $('barberForm').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -163,7 +278,7 @@ $('barberForm').addEventListener('submit', async (e) => {
     msg.className = 'msg ok';
     msg.textContent = `Added ${res.data.name}`;
     form.reset();
-    await getBarbers();
+    await Promise.all([getBarbers(), getInboxPicker()]);
   } catch (err) {
     msg.className = 'msg err';
     msg.textContent = err.message;
@@ -179,7 +294,7 @@ $('barberList').addEventListener('click', async (e) => {
     await api('/api/stylists/' + btn.dataset.remove, null, 'DELETE');
     msg.className = 'msg ok';
     msg.textContent = `Removed ${btn.dataset.name}`;
-    await getBarbers();
+    await Promise.all([getBarbers(), getInboxPicker()]);
   } catch (err) {
     msg.className = 'msg err';
     msg.textContent = err.message;
@@ -213,5 +328,6 @@ window.addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   pin = '';
   $('pin').value = '';
+  clearInterval(pollTimer);
   showPinForm();
 });

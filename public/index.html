@@ -21,8 +21,32 @@
         <a href="/" class="active" data-page="book" aria-current="page"><span class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span> Booking</a>
         <a href="admin.html" data-page="staff"><span class="ico"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg></span> Staff</a>
       </nav>
+      <button type="button" class="bell" id="bellBtn" aria-label="My notifications"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg><span class="bell-count" id="bellCount" hidden>0</span></button>
     </div>
   </header>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span class="toast-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></span>
+    <div><strong id="toastTitle"></strong><p id="toastMsg"></p></div>
+  </div>
+
+  <dialog id="notesDialog" class="notes-dialog">
+    <div class="notes-dialog-head">
+      <h2>My notifications</h2>
+      <form method="dialog"><button class="plain" aria-label="Close">Close</button></form>
+    </div>
+    <form id="lookupForm" class="lookup" novalidate>
+      <p class="small muted">Enter the booking reference and mobile number you booked with.</p>
+      <label>Booking reference <input name="ref" maxlength="12" placeholder="MH-ABCDE" autocomplete="off"></label>
+      <label>Mobile number <input name="mobile" maxlength="16" placeholder="09171234567" autocomplete="tel"></label>
+      <button type="submit">Show notifications</button>
+      <p class="msg" id="lookupMsg"></p>
+    </form>
+    <div id="myNotes" hidden>
+      <ul class="notes-list" id="myNotesList"></ul>
+      <button type="button" class="plain" id="forgetMe">Use a different booking</button>
+    </div>
+  </dialog>
 
   <main class="book">
     <div class="steps">

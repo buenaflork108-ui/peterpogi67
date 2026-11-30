@@ -6,12 +6,13 @@ Customers can:
 - browse hairstyles with photos, prices and how long each one takes
 - pick a date, then a barber (the freest barbers are shown first, fully booked ones are marked), then an open time slot
 - attach their own reference photo
-- get a booking reference number
+- get a booking reference number and a confirmation notification (bell icon), saved in the database
 
 Staff, on `admin.html` behind a PIN, can:
 - see each day's appointments
 - view customer photos and notes
-- mark bookings done, cancelled or no-show
+- mark bookings done, cancelled or no-show (they then move from Active Appointments to Appointment History, filterable by status)
+- open each barber's inbox of new-appointment notifications
 - add new hairstyles
 - add or remove barbers
 
@@ -65,10 +66,17 @@ scripts/          API test script
 | DELETE | `/api/stylists/:id` | yes | 200, 400 last barber, 404 |
 | GET | `/api/availability?date=&hairstyleId=` | | 200 with each barber's open times for the day, most available first |
 | GET | `/api/slots?date=&stylist=&hairstyleId=` | | 200 with each time and whether it's open, 400 invalid date |
-| POST | `/api/bookings` | | 201, 400 invalid input, 404 hairstyle not found, 409 slot taken |
+| POST | `/api/bookings` | | 201, 200 if the same `requestId` was already booked (retry, no duplicate), 400 invalid input, 404 hairstyle not found, 409 slot taken |
 | GET | `/api/bookings?date=YYYY-MM-DD` | yes | 200 with bookings and a day summary |
 | GET | `/api/bookings/:id` | yes | 200 with full booking including photo, or 404 |
 | POST | `/api/bookings/:id/status` | yes | 200, 400 invalid status, 404 |
+| GET | `/api/bookings?view=active&date=` | yes | 200 with only bookings still "booked" (Active Appointments) |
+| GET | `/api/bookings?view=history&status=&sort=` | yes | 200 with done / cancelled / no-show bookings, counts per status, newest first by default |
+| GET | `/api/notifications/unread` | yes | 200 with unread notification counts per barber |
+| GET | `/api/notifications/stylists/:id` | yes | 200 with that barber's notifications, or 404 |
+| POST | `/api/notifications/stylists/:id/read` | yes | 200, marks that barber's notifications read |
+| POST | `/api/my/notifications` | | 200 with the customer's notifications (body: ref + mobile), 404 if they don't match a booking |
+| POST | `/api/my/notifications/read` | | 200, marks the customer's notifications read |
 | GET | `/api/health` | | 200 with server and database status |
 
 The staff PIN goes in the `x-admin-pin` request header.
