@@ -8,10 +8,15 @@ function newRequestId() {
   return 'r-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
 }
 
-// The customer's booking reference and mobile, kept only in this browser so their
-// notifications can be shown again after a refresh. Never required.
+// The customer's name and mobile, kept only in this browser so their notifications
+// can be shown again after a refresh. Never required.
 const ME_KEY = 'cooltoCustomer';
-const loadMe = () => { try { return JSON.parse(localStorage.getItem(ME_KEY)) || null; } catch { return null; } };
+const loadMe = () => {
+  try {
+    const me = JSON.parse(localStorage.getItem(ME_KEY));
+    return me && me.name && me.mobile ? me : null;
+  } catch { return null; }
+};
 const saveMe = (me) => { try { localStorage.setItem(ME_KEY, JSON.stringify(me)); } catch { /* storage blocked */ } };
 const forgetMe = () => { try { localStorage.removeItem(ME_KEY); } catch { /* storage blocked */ } };
 
@@ -106,13 +111,13 @@ async function getBarbers() {
         const pct = Math.round((b.open / b.total) * 100);
         const level = pct >= 60 ? 'high' : pct >= 25 ? 'mid' : 'low';
         return `
-        <button type="button" class="barber ${b.name === state.stylist ? 'on' : ''} ${full ? 'full' : ''}" data-name="${esc(b.name)}" style="--i:${i}" ${full ? 'disabled' : ''}>
+        <button type="button" class="barber ${b.name === state.stylist ? 'on' : ''} ${full ? 'full' : ''} ${b.reason === 'closed' ? 'closed' : ''}" data-name="${esc(b.name)}" style="--i:${i}" ${full ? 'disabled' : ''}>
           ${b.name === freest ? '<span class="badge">Most available</span>' : ''}
           <span class="avatar">${esc(initials(b.name))}</span>
           <span class="barber-name">${esc(b.name)}</span>
-          <span class="barber-open">${full ? 'Fully booked' : `${b.open} open time${b.open === 1 ? '' : 's'}`}</span>
+          <span class="barber-open">${full ? (b.reason === 'closed' ? 'No times left' : 'Fully booked') : `${b.open} open time${b.open === 1 ? '' : 's'}`}</span>
           <span class="meter ${level}"><span style="width:${pct}%"></span></span>
-          <span class="barber-next">${full ? 'Try another barber or day' : `Earliest: ${b.next}`}</span>
+          <span class="barber-next">${full ? (b.reason === 'closed' ? 'Pick another day' : 'Try another barber or day') : `Earliest: ${b.next}`}</span>
         </button>`;
       }).join('')
       : '<p class="muted">No barbers available yet.</p>';
@@ -141,7 +146,10 @@ async function getSlots() {
   }
   if (!state.stylist) {
     const anyFree = $('barbers').querySelector('.barber:not(:disabled)');
-    $('slotNote').textContent = anyFree ? 'Choose a barber to see their open times.' : 'Every barber is fully booked on this day. Please pick another date.';
+    const dayOver = $('date').value === todayPH() && !anyFree;
+    $('slotNote').textContent = anyFree ? 'Choose a barber to see their open times.'
+      : dayOver ? "Today's booking hours are over. Please pick another date."
+      : 'Every barber is fully booked on this day. Please pick another date.';
     $('slots').innerHTML = '';
     return updateSummary();
   }
@@ -296,7 +304,7 @@ $('bookBtn').addEventListener('click', async () => {
       requestId: state.requestId,
     });
     state.requestId = newRequestId();
-    const me = { ref: res.data.id, mobile: form.mobile.value.trim() };
+    const me = { name: form.customer.value.trim(), mobile: form.mobile.value.trim() };
     saveMe(me);
     showConfirmation(res.data);
     try {
@@ -321,7 +329,7 @@ $('bookBtn').addEventListener('click', async () => {
 // ---------- Customer notifications ----------
 
 async function fetchMyNotes(me) {
-  return api('/api/my/notifications', { ref: me.ref, mobile: me.mobile });
+  return api('/api/my/notifications', { name: me.name, mobile: me.mobile });
 }
 
 function setBell(unread) {
@@ -379,7 +387,7 @@ async function openMyNotes() {
       $('lookupForm').hidden = true;
       $('myNotes').hidden = false;
       if (res.unread) {
-        await api('/api/my/notifications/read', { ref: me.ref, mobile: me.mobile });
+        await api('/api/my/notifications/read', { name: me.name, mobile: me.mobile });
         setBell(0);
       }
     } catch (err) {
@@ -396,7 +404,7 @@ async function openMyNotes() {
 $('bellBtn').addEventListener('click', openMyNotes);
 $('lookupForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const me = { ref: e.target.ref.value.trim().toUpperCase(), mobile: e.target.mobile.value.trim() };
+  const me = { name: e.target.name.value.trim(), mobile: e.target.mobile.value.trim() };
   try {
     await fetchMyNotes(me);
     saveMe(me);
@@ -431,8 +439,16 @@ function showConfirmation(b) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+// Open on today, or on the next working day once today's last start time (5:00 PM) has passed. Closed Sundays.
+function firstBookableDay() {
+  const now = new Date(Date.now() + 8 * 3600 * 1000);
+  const d = new Date(now.toISOString().slice(0, 10) + 'T00:00:00Z');
+  if (now.getUTCHours() >= 17) d.setUTCDate(d.getUTCDate() + 1);
+  if (d.getUTCDay() === 0) d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
 $('date').min = todayPH();
-$('date').value = todayPH();
+$('date').value = firstBookableDay();
 refreshBell();
 getHairstyles().then(getBarbers).catch((err) => {
   $('styles').innerHTML = `<p class="msg err">Could not load hairstyles: ${esc(err.message)}</p>`;

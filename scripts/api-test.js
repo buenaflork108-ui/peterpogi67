@@ -63,7 +63,7 @@ function nextSunday() {
     (j) => j.data.id.startsWith('MH-') && j.data.price === style.price && !('mobile' in j.data) && j.replayed === false);
 
   // ---------- Notifications ----------
-  const me = { ref: created.data.id, mobile };
+  const me = { name: 'test customer', mobile };
   const barbers = await check('list barbers', 'GET', '/api/stylists', undefined, 200, (j) => j.data.length >= 1);
   const assigned = barbers.data.find((b) => b.name === stylist);
   const other = barbers.data.find((b) => b.name !== stylist);
@@ -95,7 +95,10 @@ function nextSunday() {
   await check('failed booking made no notification', 'POST', '/api/my/notifications', me, 200,
     (j) => j.data.length === 1);
   await check('wrong mobile cannot read notifications', 'POST', '/api/my/notifications',
-    { ref: created.data.id, mobile: '09990000000' }, 404);
+    { name: 'Test Customer', mobile: '09990000000' }, 404);
+  await check('wrong name cannot read notifications', 'POST', '/api/my/notifications',
+    { name: 'Someone Else', mobile }, 404);
+  await check('name + phone are required', 'POST', '/api/my/notifications', { name: '' }, 400);
   await check('bad request id', 'POST', '/api/bookings', { ...booking, requestId: 'bad id!' }, 400);
 
   await check('customer marks read', 'POST', '/api/my/notifications/read', me, 200, (j) => j.marked === 1);

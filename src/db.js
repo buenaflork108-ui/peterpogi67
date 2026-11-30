@@ -271,6 +271,36 @@ async function unreadStylistCounts() {
   return counts;
 }
 
+// Bookings made with a mobile number (used to check a customer's name + phone).
+async function getBookingsByMobile(mobile) {
+  if (firestore) {
+    const snap = await firestore.collection('bookings').where('mobile', '==', mobile).get();
+    return snap.docs.map(withId);
+  }
+  return mem.bookings.filter((b) => b.mobile === mobile);
+}
+
+async function markNotificationIdsRead(ids) {
+  const now = new Date().toISOString();
+  if (firestore) {
+    for (let i = 0; i < ids.length; i += 400) {
+      const batch = firestore.batch();
+      ids.slice(i, i + 400).forEach((id) => batch.update(firestore.collection('notifications').doc(id), { read: true, readAt: now }));
+      await batch.commit();
+    }
+    return ids.length;
+  }
+  let count = 0;
+  for (const n of mem.notifications) {
+    if (ids.includes(n.id) && !n.read) {
+      n.read = true;
+      n.readAt = now;
+      count++;
+    }
+  }
+  return count;
+}
+
 async function markNotificationsRead(recipientType, recipientId) {
   const now = new Date().toISOString();
   if (firestore) {
@@ -337,7 +367,7 @@ async function removeStylist(id) {
 
 module.exports = {
   FINAL_STATUSES, getActiveBookings, getHistoryBookings,
-  getNotifications, unreadStylistCounts, markNotificationsRead,
+  getNotifications, unreadStylistCounts, markNotificationsRead, markNotificationIdsRead, getBookingsByMobile,
   getStylists, addStylist, removeStylist,
   connect, status, getHairstyles, getHairstyle, findHairstyleByName, addHairstyle,
   getBookings, getBooking, createBooking, setStatus,

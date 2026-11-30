@@ -140,6 +140,9 @@ async function getBarbers() {
 
 async function getInboxPicker() {
   const [barbers, unread] = await Promise.all([api('/api/stylists'), api('/api/notifications/unread')]);
+  const total = barbers.data.reduce((sum, b) => sum + (unread.data[b.id] || 0), 0);
+  $('notesTotal').hidden = !total;
+  $('notesTotal').textContent = total;
   $('inboxPick').innerHTML = barbers.data.map((b, i) => {
     const n = unread.data[b.id] || 0;
     return `<button type="button" class="plain inbox-btn ${b.id === inbox.id ? 'on' : ''}" data-inbox="${esc(b.id)}" data-name="${esc(b.name)}" style="--i:${i}">
@@ -224,6 +227,23 @@ async function changeStatus(e) {
 }
 $('bookingRows').addEventListener('change', changeStatus);
 $('historyRows').addEventListener('change', changeStatus);
+
+// History, Barbers and Barber Notifications stay hidden until their button is pressed.
+$('staff').querySelector('.panel-toggles').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-panel]');
+  if (!btn) return;
+  const panel = $(btn.dataset.panel);
+  const open = panel.hidden;
+  panel.hidden = !open;
+  btn.classList.toggle('on', open);
+  btn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    panel.classList.remove('panel-in');
+    void panel.offsetWidth;
+    panel.classList.add('panel-in');
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+});
 
 $('historyTabs').addEventListener('click', (e) => {
   const btn = e.target.closest('button[data-hstatus]');

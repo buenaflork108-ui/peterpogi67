@@ -165,9 +165,12 @@ router.get('/availability', wrap(async (req, res) => {
   }
   const [stylists, bookings] = await Promise.all([db.getStylists(), db.getBookings({ date })]);
   const data = stylists.map((s) => {
-    const slots = slotsFor(date, duration, bookings.filter((b) => b.stylist === s.name));
+    const mine = bookings.filter((b) => b.stylist === s.name);
+    const slots = slotsFor(date, duration, mine);
     const open = slots.filter((x) => x.available);
-    return { id: s.id, name: s.name, open: open.length, total: slots.length, next: open[0] ? open[0].label : null };
+    // No open times: "full" if bookings fill the day, "closed" if the times have simply passed (today, after hours).
+    const reason = open.length ? null : (mine.some((b) => b.status !== 'cancelled') ? 'full' : 'closed');
+    return { id: s.id, name: s.name, open: open.length, total: slots.length, next: open[0] ? open[0].label : null, reason };
   }).sort((a, b) => b.open - a.open || a.name.localeCompare(b.name));
   res.status(200).json({ date, duration, data });
 }));
@@ -328,35 +331,37 @@ router.post('/notifications/stylists/:id/read', requirePin, wrap(async (req, res
   res.status(200).json({ marked: await db.markNotificationsRead('stylist', stylist.id) });
 }));
 
-// Customers have no account, so they prove ownership with a booking reference plus the mobile
-// number used for that booking. They then see every notification sent to that mobile number.
-async function customerFromBody(req, res) {
+// Customers have no account. They see their notifications by entering the name and mobile number
+// they booked with. Only notifications for bookings under that exact name + number are returned.
+const sameName = (a, b) => text(a).replace(/\s+/g, ' ').toLowerCase() === text(b).replace(/\s+/g, ' ').toLowerCase();
+
+async function customerNotifications(req, res) {
   const body = req.body || {};
-  const ref = text(body.ref).toUpperCase();
+  const name = text(body.name);
   const mobile = normalizeMobile(body.mobile);
-  if (!ref || !validMobile(mobile)) {
-    badRequest(res, ['Enter your booking reference and the mobile number you booked with']);
+  if (!name || !validMobile(mobile)) {
+    badRequest(res, ['Enter the name and mobile number you booked with']);
     return null;
   }
-  const booking = await db.getBooking(ref);
-  if (!booking || booking.mobile !== mobile) {
-    res.status(404).json({ error: 'No booking found with that reference and mobile number' });
+  const bookings = (await db.getBookingsByMobile(mobile)).filter((b) => sameName(b.customer, name));
+  if (!bookings.length) {
+    res.status(404).json({ error: 'No bookings found for that name and mobile number' });
     return null;
   }
-  return mobile;
+  const ids = new Set(bookings.map((b) => b.id));
+  return (await db.getNotifications('customer', mobile)).filter((n) => ids.has(n.bookingId));
 }
 
 router.post('/my/notifications', wrap(async (req, res) => {
-  const mobile = await customerFromBody(req, res);
-  if (!mobile) return;
-  const data = await db.getNotifications('customer', mobile);
+  const data = await customerNotifications(req, res);
+  if (!data) return;
   res.status(200).json({ unread: data.filter((n) => !n.read).length, data });
 }));
 
 router.post('/my/notifications/read', wrap(async (req, res) => {
-  const mobile = await customerFromBody(req, res);
-  if (!mobile) return;
-  res.status(200).json({ marked: await db.markNotificationsRead('customer', mobile) });
+  const data = await customerNotifications(req, res);
+  if (!data) return;
+  res.status(200).json({ marked: await db.markNotificationIdsRead(data.filter((n) => !n.read).map((n) => n.id)) });
 }));
 
 module.exports = router;
