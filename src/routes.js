@@ -86,9 +86,12 @@ router.get('/hairstyles/:id', wrap(async (req, res) => {
   res.status(200).json({ data: style });
 }));
 
-router.post('/hairstyles', requirePin, wrap(async (req, res) => {
-  const body = req.body || {};
+// Checks a hairstyle form. "existing" is the hairstyle being edited (undefined when adding).
+// Photos can be an https:// link or one of the site's own images (/img/...). The "Others" choice
+// has no fixed price and no photo, so those two fields are not required for it.
+function checkHairstyle(body, existing) {
   const errors = [];
+  const custom = Boolean(existing && existing.custom);
   const name = text(body.name);
   const price = Number(body.price);
   const duration = Number(body.duration);
@@ -97,28 +100,59 @@ router.post('/hairstyles', requirePin, wrap(async (req, res) => {
   if (!name) errors.push('Name is required');
   else if (name.length > 50) errors.push('Name is too long (max 50 characters)');
   if (!CATEGORIES.includes(body.category)) errors.push('Pick a valid category');
-  if (isBlank(body.price)) errors.push('Price is required');
-  else if (!Number.isFinite(price) || price <= 0) errors.push('Price must be greater than 0');
+  if (!custom) {
+    if (isBlank(body.price)) errors.push('Price is required');
+    else if (!Number.isFinite(price) || price <= 0) errors.push('Price must be greater than 0');
+  }
   if (isBlank(body.duration)) errors.push('Duration is required');
   else if (!Number.isInteger(duration) || duration < 1 || duration > 4) errors.push('Duration must be 1 to 4 hours');
-  if (!photo) errors.push('Photo URL is required');
-  else if (!/^https:\/\/\S+$/.test(photo)) errors.push('Photo URL must start with https://');
-  if (errors.length) return badRequest(res, errors);
-
-  if (await db.findHairstyleByName(name)) {
-    return res.status(409).json({ error: `${name} is already on the list` });
+  if (!photo) {
+    if (!custom) errors.push('Photo URL is required');
+  } else if (!/^https:\/\/\S+$/.test(photo) && !/^\/img\/[\w.-]+$/.test(photo)) {
+    errors.push('Photo URL must start with https://');
   }
 
-  const saved = await db.addHairstyle({
+  const data = {
     name,
     category: body.category,
-    price: Math.round(price),
+    price: custom ? 0 : Math.round(price),
     duration,
     photo,
     description: text(body.description).slice(0, 120),
     credit: text(body.credit).slice(0, 80),
-  });
+  };
+  return { errors, data };
+}
+
+router.post('/hairstyles', requirePin, wrap(async (req, res) => {
+  const { errors, data } = checkHairstyle(req.body || {});
+  if (errors.length) return badRequest(res, errors);
+  if (await db.findHairstyleByName(data.name)) {
+    return res.status(409).json({ error: `${data.name} is already on the list` });
+  }
+  const saved = await db.addHairstyle(data);
   res.status(201).json({ data: saved });
+}));
+
+// Edit a hairstyle. Past bookings keep the name and price they were booked with.
+router.put('/hairstyles/:id', requirePin, wrap(async (req, res) => {
+  const existing = await db.getHairstyle(req.params.id);
+  if (!existing) return res.status(404).json({ error: 'Hairstyle not found' });
+  const { errors, data } = checkHairstyle(req.body || {}, existing);
+  if (errors.length) return badRequest(res, errors);
+  const sameName = await db.findHairstyleByName(data.name);
+  if (sameName && sameName.id !== existing.id) {
+    return res.status(409).json({ error: `${data.name} is already on the list` });
+  }
+  const saved = await db.updateHairstyle(existing.id, data);
+  res.status(200).json({ data: saved });
+}));
+
+// Delete a hairstyle: customers can no longer pick it. Existing bookings are not changed.
+router.delete('/hairstyles/:id', requirePin, wrap(async (req, res) => {
+  const removed = await db.deleteHairstyle(req.params.id);
+  if (!removed) return res.status(404).json({ error: 'Hairstyle not found' });
+  res.status(200).json({ data: { id: removed.id, name: removed.name } });
 }));
 
 // ---------- Barbers ----------

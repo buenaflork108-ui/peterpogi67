@@ -115,14 +115,14 @@
         <h2>Hairstyles</h2>
         <div class="scroll">
           <table>
-            <thead><tr><th></th><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Hours</th></tr></thead>
+            <thead><tr><th></th><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Hours</th><th class="num">Actions</th></tr></thead>
             <tbody id="styleRows"></tbody>
           </table>
         </div>
       </section>
 
-      <section class="box reveal" style="--i:2">
-        <h2>Add Hairstyle</h2>
+      <section class="box reveal" style="--i:2" id="styleBox">
+        <h2 id="styleFormTitle">Add Hairstyle</h2>
         <form id="styleForm" novalidate>
           <label>Name <input name="name" maxlength="50"></label>
           <div class="pair">
@@ -133,7 +133,10 @@
           <label>Photo URL <input name="photo" placeholder="https://..."></label>
           <label>Photo credit (optional) <input name="credit" maxlength="80"></label>
           <label>Description (optional) <input name="description" maxlength="120"></label>
-          <button type="submit">Add Hairstyle</button>
+          <div class="form-actions">
+            <button type="submit" id="styleSubmit">Add Hairstyle</button>
+            <button type="button" class="plain" id="cancelEdit" hidden>Cancel</button>
+          </div>
           <p class="msg" id="styleMsg"></p>
         </form>
       </section>

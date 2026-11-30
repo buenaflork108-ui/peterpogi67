@@ -173,10 +173,39 @@ function nextSunday() {
   await check('cancel booking', 'POST', `/api/bookings/${b3.data.id}/status`, { status: 'cancelled' }, 200,
     (j) => j.data.status === 'cancelled', staff);
 
-  await check('add hairstyle', 'POST', '/api/hairstyles', {
-    name: 'Test Style ' + Date.now(), category: 'Others', price: 180, duration: 1,
+  const testName = 'Test Style ' + Date.now();
+  const added = await check('add hairstyle', 'POST', '/api/hairstyles', {
+    name: testName, category: 'Others', price: 180, duration: 1,
     photo: style.photo,
   }, 201, (j) => j.data.id, staff);
+
+  // ---------- Edit and delete hairstyles ----------
+  const editBody = { name: testName + ' v2', category: 'K-Pop', price: 220, duration: 2, photo: style.photo, description: 'edited' };
+  await check('edit hairstyle needs PIN', 'PUT', `/api/hairstyles/${added.data.id}`, editBody, 401);
+  await check('edit hairstyle', 'PUT', `/api/hairstyles/${added.data.id}`, editBody, 200,
+    (j) => j.data.name === editBody.name && j.data.price === 220 && j.data.duration === 2 && j.data.category === 'K-Pop', staff);
+  await check('edit shows in list', 'GET', `/api/hairstyles/${added.data.id}`, undefined, 200,
+    (j) => j.data.name === editBody.name && j.data.description === 'edited');
+  await check('edit with bad data', 'PUT', `/api/hairstyles/${added.data.id}`, { ...editBody, price: -5, duration: 9 }, 400,
+    (j) => j.errors.length === 2, staff);
+  await check('edit to a name already used', 'PUT', `/api/hairstyles/${added.data.id}`, { ...editBody, name: style.name }, 409, null, staff);
+  await check('edit unknown hairstyle', 'PUT', '/api/hairstyles/nope', editBody, 404, null, staff);
+  const others = styles.data.find((s) => s.custom);
+  if (others) {
+    await check('edit "Others" without price or photo', 'PUT', `/api/hairstyles/${others.id}`,
+      { name: others.name, category: others.category, duration: others.duration, description: others.description }, 200,
+      (j) => j.data.price === 0 && j.data.custom === true, staff);
+  }
+  await check('delete hairstyle needs PIN', 'DELETE', `/api/hairstyles/${added.data.id}`, undefined, 401);
+  await check('delete hairstyle', 'DELETE', `/api/hairstyles/${added.data.id}`, undefined, 200, null, staff);
+  await check('deleted hairstyle hidden from list', 'GET', '/api/hairstyles', undefined, 200,
+    (j) => !j.data.some((s) => s.id === added.data.id));
+  await check('deleted hairstyle not found', 'GET', `/api/hairstyles/${added.data.id}`, undefined, 404);
+  await check('cannot book deleted hairstyle', 'POST', '/api/bookings',
+    { ...booking, hairstyleId: added.data.id, time: free[2].time, requestId: rid() }, 404);
+  await check('delete again', 'DELETE', `/api/hairstyles/${added.data.id}`, undefined, 404, null, staff);
+  await check('booked hairstyle can be edited, booking keeps old name', 'GET', `/api/bookings/${created.data.id}`, undefined, 200,
+    (j) => j.data.hairstyle === style.name, staff);
   await check('invalid hairstyle', 'POST', '/api/hairstyles', { name: '', price: -1 }, 400,
     (j) => j.errors.length === 5, staff);
   await check('invalid JSON', 'POST', '/api/bookings', '{"customer":', 400);

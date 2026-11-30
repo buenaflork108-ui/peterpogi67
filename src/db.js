@@ -52,7 +52,7 @@ async function connect() {
     await seed({ addHairstyle, createBooking });
     console.log('Loaded sample hairstyles and bookings');
   } else {
-    const added = await seed.addMissingStyles({ findHairstyleByName, addHairstyle });
+    const added = await seed.addMissingStyles({ seedNameUsed, addHairstyle });
     if (added) console.log(`Added ${added} missing hairstyle(s)`);
   }
 }
@@ -73,7 +73,8 @@ function newRef() {
   return 'MH-' + code;
 }
 
-async function getHairstyles() {
+// Deleted hairstyles stay in the database (deleted: true) but are hidden everywhere.
+async function getHairstyles({ includeDeleted = false } = {}) {
   let list;
   if (firestore) {
     const snap = await firestore.collection('hairstyles').get();
@@ -81,18 +82,49 @@ async function getHairstyles() {
   } else {
     list = [...mem.hairstyles];
   }
+  if (!includeDeleted) list = list.filter((h) => !h.deleted);
   return list.sort((a, b) => a.category.localeCompare(b.category) || a.price - b.price);
 }
 
 async function getHairstyle(id) {
   if (!validId(id)) return null;
-  if (firestore) return withId(await firestore.collection('hairstyles').doc(id).get());
-  return mem.hairstyles.find((h) => h.id === id) || null;
+  let style;
+  if (firestore) style = withId(await firestore.collection('hairstyles').doc(id).get());
+  else style = mem.hairstyles.find((h) => h.id === id) || null;
+  return style && !style.deleted ? style : null;
 }
 
 async function findHairstyleByName(name) {
   const all = await getHairstyles();
   return all.find((h) => h.name.toLowerCase() === name.toLowerCase()) || null;
+}
+
+// True if a starting hairstyle with this name was ever added, even if staff later renamed or
+// deleted it. Stops the startup check from adding it back.
+async function seedNameUsed(name) {
+  const all = await getHairstyles({ includeDeleted: true });
+  const n = name.toLowerCase();
+  return all.some((h) => h.name.toLowerCase() === n || (h.originalName || '').toLowerCase() === n);
+}
+
+// Updates a hairstyle. When it is renamed for the first time, the old name is kept as originalName.
+async function updateHairstyle(id, changes) {
+  const current = await getHairstyle(id);
+  if (!current) return null;
+  const update = { ...changes, updatedAt: new Date().toISOString() };
+  if (changes.name && changes.name !== current.name && !current.originalName) update.originalName = current.name;
+  if (firestore) await firestore.collection('hairstyles').doc(id).update(update);
+  else Object.assign(mem.hairstyles.find((h) => h.id === id), update);
+  return { ...current, ...update };
+}
+
+async function deleteHairstyle(id) {
+  const current = await getHairstyle(id);
+  if (!current) return null;
+  const update = { deleted: true, deletedAt: new Date().toISOString() };
+  if (firestore) await firestore.collection('hairstyles').doc(id).update(update);
+  else Object.assign(mem.hairstyles.find((h) => h.id === id), update);
+  return { ...current, ...update };
 }
 
 async function addHairstyle(data) {
@@ -366,6 +398,7 @@ async function removeStylist(id) {
 }
 
 module.exports = {
+  updateHairstyle, deleteHairstyle,
   FINAL_STATUSES, getActiveBookings, getHistoryBookings,
   getNotifications, unreadStylistCounts, markNotificationsRead, markNotificationIdsRead, getBookingsByMobile,
   getStylists, addStylist, removeStylist,

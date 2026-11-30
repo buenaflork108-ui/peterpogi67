@@ -90,10 +90,11 @@ function workday(offset) {
 }
 
 // Adds any K-pop looks or the "Others" choice that an older database doesn't have yet. Returns how many were added.
-async function addMissingStyles({ findHairstyleByName, addHairstyle }) {
+// Styles that staff renamed or deleted are not added back.
+async function addMissingStyles({ seedNameUsed, addHairstyle }) {
   let added = 0;
   for (const h of [...kpopStyles, customStyle]) {
-    if (!(await findHairstyleByName(h.name))) {
+    if (!(await seedNameUsed(h.name))) {
       await addHairstyle(h);
       added++;
     }

@@ -13,7 +13,7 @@ Staff, on `admin.html` behind a PIN, can:
 - view customer photos and notes
 - mark bookings done, cancelled or no-show (they then move from Active Appointments to Appointment History, filterable by status)
 - open each barber's inbox of new-appointment notifications
-- add new hairstyles
+- add, edit and delete hairstyles
 - add or remove barbers
 
 - Live URL: _add your onrender.com link here_
@@ -61,6 +61,8 @@ scripts/          API test script
 | GET | `/api/hairstyles` | | 200 with hairstyles, categories and stylists |
 | GET | `/api/hairstyles/:id` | | 200, or 404 |
 | POST | `/api/hairstyles` | yes | 201, 400 invalid input, 401 wrong PIN, 409 name exists |
+| PUT | `/api/hairstyles/:id` | yes | 200, 400 invalid input, 404, 409 name used by another hairstyle |
+| DELETE | `/api/hairstyles/:id` | yes | 200 (hidden from customers; past bookings unchanged), 404 |
 | GET | `/api/stylists` | | 200 with the active barbers |
 | POST | `/api/stylists` | yes | 201, 400 invalid name, 401 wrong PIN, 409 name exists |
 | DELETE | `/api/stylists/:id` | yes | 200, 400 last barber, 404 |

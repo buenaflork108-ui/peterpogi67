@@ -108,8 +108,14 @@ async function getHistory() {
     : `<tr><td colspan="12" class="muted">No ${history.status ? STATUS_LABEL[history.status].toLowerCase() + ' ' : ''}appointments yet</td></tr>`;
 }
 
+let styles = [];
+let editingId = '';
+const pencilIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const trashIcon = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
+
 async function getHairstyles() {
   const res = await fetch('/api/hairstyles').then((r) => r.json());
+  styles = res.data;
   if (!$('styleCategory').options.length) {
     $('styleCategory').innerHTML = res.categories.map((c) => `<option>${c}</option>`).join('');
   }
@@ -120,7 +126,31 @@ async function getHairstyles() {
       <td>${esc(s.category)}</td>
       <td class="num">${s.custom ? 'At salon' : peso(s.price)}</td>
       <td class="num">${s.duration}</td>
+      <td class="num actions">
+        <button type="button" class="plain icon-btn" data-edit="${esc(s.id)}" aria-label="Edit ${esc(s.name)}" title="Edit">${pencilIcon}</button>
+        <button type="button" class="plain icon-btn danger" data-delete="${esc(s.id)}" aria-label="Delete ${esc(s.name)}" title="Delete">${trashIcon}</button>
+      </td>
     </tr>`).join('');
+}
+
+// Switches the Add Hairstyle form into editing the chosen hairstyle, or back.
+function setEditMode(style) {
+  const form = $('styleForm');
+  editingId = style ? style.id : '';
+  $('styleFormTitle').textContent = style ? `Edit ${style.name}` : 'Add Hairstyle';
+  $('styleSubmit').textContent = style ? 'Save Changes' : 'Add Hairstyle';
+  $('cancelEdit').hidden = !style;
+  $('styleBox').classList.toggle('editing', Boolean(style));
+  if (!style) return form.reset();
+  for (const field of ['name', 'category', 'price', 'duration', 'photo', 'credit', 'description']) {
+    form[field].value = style[field] === undefined || style[field] === null ? '' : style[field];
+  }
+  // "Others" has no fixed price.
+  form.price.disabled = Boolean(style.custom);
+  if (style.custom) form.price.value = '';
+  form.price.placeholder = style.custom ? 'At salon' : '';
+  $('styleBox').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  form.name.focus({ preventScroll: true });
 }
 
 const initials = (name) => name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
@@ -207,6 +237,41 @@ $('day').addEventListener('change', getBookings);
 $('prevDay').addEventListener('click', () => { $('day').value = shiftDay($('day').value, -1); getBookings(); });
 $('nextDay').addEventListener('click', () => { $('day').value = shiftDay($('day').value, 1); getBookings(); });
 $('today').addEventListener('click', () => { $('day').value = todayPH(); getBookings(); });
+
+$('cancelEdit').addEventListener('click', () => {
+  $('styleForm').price.disabled = false;
+  $('styleMsg').textContent = '';
+  setEditMode(null);
+});
+
+$('styleRows').addEventListener('click', async (e) => {
+  const edit = e.target.closest('button[data-edit]');
+  const del = e.target.closest('button[data-delete]');
+  const msg = $('styleMsg');
+  if (edit) {
+    msg.textContent = '';
+    $('styleForm').price.disabled = false;
+    setEditMode(styles.find((s) => s.id === edit.dataset.edit));
+    return;
+  }
+  if (!del) return;
+  const style = styles.find((s) => s.id === del.dataset.delete);
+  if (!style) return;
+  if (!confirm(`Delete ${style.name}? Customers will no longer see it. Existing bookings keep their details.`)) return;
+  try {
+    await api('/api/hairstyles/' + style.id, null, 'DELETE');
+    if (editingId === style.id) setEditMode(null);
+    msg.className = 'msg ok';
+    msg.textContent = `Deleted ${style.name}`;
+    const row = del.closest('tr');
+    row.classList.add('row-out');
+    await new Promise((r) => setTimeout(r, 350));
+    await getHairstyles();
+  } catch (err) {
+    msg.className = 'msg err';
+    msg.textContent = err.message;
+  }
+});
 
 // Status changes from either table. A final status moves the row from Active to History.
 async function changeStatus(e) {
@@ -326,10 +391,14 @@ $('styleForm').addEventListener('submit', async (e) => {
   const form = e.target;
   const msg = $('styleMsg');
   try {
-    const res = await api('/api/hairstyles', Object.fromEntries(new FormData(form)));
+    const body = Object.fromEntries(new FormData(form));
+    const res = editingId
+      ? await api('/api/hairstyles/' + editingId, body, 'PUT')
+      : await api('/api/hairstyles', body);
     msg.className = 'msg ok';
-    msg.textContent = `Added ${res.data.name}`;
-    form.reset();
+    msg.textContent = editingId ? `Saved ${res.data.name}` : `Added ${res.data.name}`;
+    form.price.disabled = false;
+    setEditMode(null);
     await getHairstyles();
   } catch (err) {
     msg.className = 'msg err';
