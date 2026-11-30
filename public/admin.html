@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mirasol Hair Studio - Staff</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div><strong>Mirasol Hair Studio</strong> <span class="bar-sub">Staff</span></div>
+    <div class="bar-right">
+      <span class="bar-sub" id="dbStatus"></span>
+      <a href="/">Booking page</a>
+    </div>
+  </header>
+
+  <form id="pinForm" class="box pin" hidden>
+    <h2>Staff PIN</h2>
+    <label>PIN <input type="password" id="pin" inputmode="numeric" autocomplete="off"></label>
+    <button type="submit">Open</button>
+    <p class="msg err" id="pinMsg"></p>
+  </form>
+
+  <main class="staff" id="staff" hidden>
+    <section class="box">
+      <div class="box-head">
+        <h2>Appointments</h2>
+        <div class="filters">
+          <button type="button" class="plain" id="prevDay">Prev</button>
+          <input type="date" id="day">
+          <button type="button" class="plain" id="nextDay">Next</button>
+          <button type="button" class="plain" id="today">Today</button>
+        </div>
+      </div>
+      <p class="small" id="daySummary"></p>
+      <div class="scroll">
+        <table>
+          <thead>
+            <tr><th>Time</th><th>Ref</th><th>Customer</th><th>Mobile</th><th>Hairstyle</th><th>Stylist</th><th class="num">Price</th><th>Photo / Notes</th><th>Status</th></tr>
+          </thead>
+          <tbody id="bookingRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="staff-bottom">
+      <section class="box">
+        <h2>Hairstyles</h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th></th><th>Name</th><th>Category</th><th class="num">Price</th><th class="num">Hours</th></tr></thead>
+            <tbody id="styleRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="box">
+        <h2>Add Hairstyle</h2>
+        <form id="styleForm" novalidate>
+          <label>Name <input name="name" maxlength="50"></label>
+          <div class="pair">
+            <label>Category <select name="category" id="styleCategory"></select></label>
+            <label>Price (₱) <input name="price" type="number" min="1" step="1"></label>
+            <label>Hours <input name="duration" type="number" min="1" max="4" step="1" value="1"></label>
+          </div>
+          <label>Photo URL <input name="photo" placeholder="https://..."></label>
+          <label>Photo credit (optional) <input name="credit" maxlength="80"></label>
+          <label>Description (optional) <input name="description" maxlength="120"></label>
+          <button type="submit">Add Hairstyle</button>
+          <p class="msg" id="styleMsg"></p>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="photoDialog">
+    <img id="dialogImg" alt="Customer reference photo">
+    <p class="small" id="dialogNotes"></p>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
+
+  <script src="admin.js"></script>
+</body>
+</html>

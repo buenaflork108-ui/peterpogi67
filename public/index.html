@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mirasol Hair Studio - Book</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="bar">
+    <div><strong>Mirasol Hair Studio</strong> <span class="bar-sub">Book an appointment</span></div>
+    <div class="bar-right">
+      <span class="bar-sub">Mon-Sat, 9:00 AM - 6:00 PM</span>
+      <a href="admin.html">Staff</a>
+    </div>
+  </header>
+
+  <main class="book">
+    <div class="steps">
+      <section class="box">
+        <div class="box-head">
+          <h2>1. Choose a hairstyle</h2>
+          <div class="tabs" id="tabs"></div>
+        </div>
+        <div class="styles" id="styles"><p class="muted">Loading...</p></div>
+      </section>
+
+      <section class="box">
+        <h2>2. Date, stylist and time</h2>
+        <div class="pair">
+          <label>Date <input type="date" id="date"></label>
+          <label>Stylist <select id="stylist"></select></label>
+        </div>
+        <p class="small muted" id="slotNote">Choose a hairstyle first to see open times.</p>
+        <div class="slots" id="slots"></div>
+      </section>
+
+      <section class="box">
+        <h2>3. Your details</h2>
+        <form id="details" novalidate>
+          <div class="pair">
+            <label>Full name <input name="customer" maxlength="60" autocomplete="name"></label>
+            <label>Mobile number <input name="mobile" maxlength="16" placeholder="09171234567" autocomplete="tel"></label>
+          </div>
+          <label>Notes for the stylist (optional)
+            <textarea name="notes" rows="2" maxlength="300" placeholder="e.g. keep the length, hair is colored"></textarea>
+          </label>
+          <div class="upload">
+            <label>Your own reference photo (optional)
+              <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp">
+            </label>
+            <div class="preview" id="preview" hidden>
+              <img id="previewImg" alt="Reference photo">
+              <button type="button" class="plain" id="removePhoto">Remove</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <aside class="box summary" id="summary">
+      <h2>Your booking</h2>
+      <dl>
+        <dt>Hairstyle</dt><dd id="sumStyle">-</dd>
+        <dt>Stylist</dt><dd id="sumStylist">-</dd>
+        <dt>Date</dt><dd id="sumDate">-</dd>
+        <dt>Time</dt><dd id="sumTime">-</dd>
+        <dt>Price</dt><dd id="sumPrice">-</dd>
+      </dl>
+      <button type="button" id="bookBtn">Book Appointment</button>
+      <p class="msg" id="msg"></p>
+      <p class="small muted">Pay at the salon. Prices may change for very long or thick hair.</p>
+    </aside>
+  </main>
+
+  <script src="book.js"></script>
+</body>
+</html>
